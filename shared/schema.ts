@@ -1,18 +1,323 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { sql, relations } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  integer,
+  boolean,
+  decimal,
+  pgEnum,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Enums
+export const userRoleEnum = pgEnum('user_role', ['customer', 'provider', 'both']);
+export const bookingStatusEnum = pgEnum('booking_status', ['pending', 'confirmed', 'completed', 'cancelled']);
+export const verificationStatusEnum = pgEnum('verification_status', ['pending', 'verified', 'rejected']);
+
+// Session storage table.
+// (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table.
+// (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: userRoleEnum("role").default('customer'),
+  bio: text("bio"),
+  headline: varchar("headline"),
+  location: varchar("location"),
+  phone: varchar("phone"),
+  isVerified: boolean("is_verified").default(false),
+  verificationStatus: verificationStatusEnum("verification_status").default('pending'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Service Categories
+export const serviceCategories = pgTable("service_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  icon: varchar("icon"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+// Services offered by providers
+export const services = pgTable("services", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  categoryId: varchar("category_id").references(() => serviceCategories.id),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  duration: integer("duration"), // in minutes
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_services_provider").on(table.providerId),
+  index("idx_services_category").on(table.categoryId),
+]);
+
+// Provider availability slots
+export const availability = pgTable("availability", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  dayOfWeek: integer("day_of_week").notNull(), // 0-6 (Sunday-Saturday)
+  startTime: varchar("start_time").notNull(), // HH:MM format
+  endTime: varchar("end_time").notNull(),
+  isActive: boolean("is_active").default(true),
+}, (table) => [
+  index("idx_availability_provider").on(table.providerId),
+]);
+
+// Bookings
+export const bookings = pgTable("bookings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  serviceId: varchar("service_id").notNull().references(() => services.id, { onDelete: 'cascade' }),
+  customerId: varchar("customer_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  scheduledDate: timestamp("scheduled_date").notNull(),
+  duration: integer("duration"), // in minutes
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
+  status: bookingStatusEnum("status").default('pending'),
+  customerNotes: text("customer_notes"),
+  providerNotes: text("provider_notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_bookings_customer").on(table.customerId),
+  index("idx_bookings_provider").on(table.providerId),
+  index("idx_bookings_service").on(table.serviceId),
+]);
+
+// Reviews
+export const reviews = pgTable("reviews", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  bookingId: varchar("booking_id").notNull().references(() => bookings.id, { onDelete: 'cascade' }),
+  reviewerId: varchar("reviewer_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  rating: integer("rating").notNull(), // 1-5
+  comment: text("comment"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_reviews_provider").on(table.providerId),
+  index("idx_reviews_reviewer").on(table.reviewerId),
+]);
+
+// Messages between users
+export const conversations = pgTable("conversations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  participant1Id: varchar("participant1_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  participant2Id: varchar("participant2_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_conversations_p1").on(table.participant1Id),
+  index("idx_conversations_p2").on(table.participant2Id),
+]);
+
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  conversationId: varchar("conversation_id").notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+  senderId: varchar("sender_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  content: text("content").notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_messages_conversation").on(table.conversationId),
+  index("idx_messages_sender").on(table.senderId),
+]);
+
+// Favorites - customers can favorite providers
+export const favorites = pgTable("favorites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_favorites_customer").on(table.customerId),
+  index("idx_favorites_provider").on(table.providerId),
+]);
+
+// Portfolio images for providers
+export const portfolioImages = pgTable("portfolio_images", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  imageUrl: varchar("image_url").notNull(),
+  caption: varchar("caption"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_portfolio_provider").on(table.providerId),
+]);
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  services: many(services),
+  bookingsAsCustomer: many(bookings, { relationName: 'customerBookings' }),
+  bookingsAsProvider: many(bookings, { relationName: 'providerBookings' }),
+  reviewsReceived: many(reviews, { relationName: 'providerReviews' }),
+  reviewsGiven: many(reviews, { relationName: 'reviewerReviews' }),
+  availability: many(availability),
+  portfolioImages: many(portfolioImages),
+  favorites: many(favorites, { relationName: 'customerFavorites' }),
+  favoritedBy: many(favorites, { relationName: 'providerFavorites' }),
+}));
+
+export const servicesRelations = relations(services, ({ one, many }) => ({
+  provider: one(users, {
+    fields: [services.providerId],
+    references: [users.id],
+  }),
+  category: one(serviceCategories, {
+    fields: [services.categoryId],
+    references: [serviceCategories.id],
+  }),
+  bookings: many(bookings),
+}));
+
+export const bookingsRelations = relations(bookings, ({ one }) => ({
+  service: one(services, {
+    fields: [bookings.serviceId],
+    references: [services.id],
+  }),
+  customer: one(users, {
+    fields: [bookings.customerId],
+    references: [users.id],
+    relationName: 'customerBookings',
+  }),
+  provider: one(users, {
+    fields: [bookings.providerId],
+    references: [users.id],
+    relationName: 'providerBookings',
+  }),
+  review: one(reviews),
+}));
+
+export const reviewsRelations = relations(reviews, ({ one }) => ({
+  booking: one(bookings, {
+    fields: [reviews.bookingId],
+    references: [bookings.id],
+  }),
+  reviewer: one(users, {
+    fields: [reviews.reviewerId],
+    references: [users.id],
+    relationName: 'reviewerReviews',
+  }),
+  provider: one(users, {
+    fields: [reviews.providerId],
+    references: [users.id],
+    relationName: 'providerReviews',
+  }),
+}));
+
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  participant1: one(users, {
+    fields: [conversations.participant1Id],
+    references: [users.id],
+  }),
+  participant2: one(users, {
+    fields: [conversations.participant2Id],
+    references: [users.id],
+  }),
+  messages: many(messages),
+}));
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [messages.conversationId],
+    references: [conversations.id],
+  }),
+  sender: one(users, {
+    fields: [messages.senderId],
+    references: [users.id],
+  }),
+}));
+
+export const favoritesRelations = relations(favorites, ({ one }) => ({
+  customer: one(users, {
+    fields: [favorites.customerId],
+    references: [users.id],
+    relationName: 'customerFavorites',
+  }),
+  provider: one(users, {
+    fields: [favorites.providerId],
+    references: [users.id],
+    relationName: 'providerFavorites',
+  }),
+}));
+
+export const portfolioImagesRelations = relations(portfolioImages, ({ one }) => ({
+  provider: one(users, {
+    fields: [portfolioImages.providerId],
+    references: [users.id],
+  }),
+}));
+
+export const availabilityRelations = relations(availability, ({ one }) => ({
+  provider: one(users, {
+    fields: [availability.providerId],
+    references: [users.id],
+  }),
+}));
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertServiceSchema = createInsertSchema(services).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertBookingSchema = createInsertSchema(bookings).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, createdAt: true });
+export const insertConversationSchema = createInsertSchema(conversations).omit({ id: true, createdAt: true, lastMessageAt: true });
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true, isRead: true });
+export const insertFavoriteSchema = createInsertSchema(favorites).omit({ id: true, createdAt: true });
+export const insertPortfolioImageSchema = createInsertSchema(portfolioImages).omit({ id: true, createdAt: true });
+export const insertAvailabilitySchema = createInsertSchema(availability).omit({ id: true });
+export const insertServiceCategorySchema = createInsertSchema(serviceCategories).omit({ id: true, createdAt: true });
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type Service = typeof services.$inferSelect;
+export type InsertService = z.infer<typeof insertServiceSchema>;
+
+export type ServiceCategory = typeof serviceCategories.$inferSelect;
+export type InsertServiceCategory = z.infer<typeof insertServiceCategorySchema>;
+
+export type Booking = typeof bookings.$inferSelect;
+export type InsertBooking = z.infer<typeof insertBookingSchema>;
+
+export type Review = typeof reviews.$inferSelect;
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+export type Conversation = typeof conversations.$inferSelect;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export type Favorite = typeof favorites.$inferSelect;
+export type InsertFavorite = z.infer<typeof insertFavoriteSchema>;
+
+export type PortfolioImage = typeof portfolioImages.$inferSelect;
+export type InsertPortfolioImage = z.infer<typeof insertPortfolioImageSchema>;
+
+export type Availability = typeof availability.$inferSelect;
+export type InsertAvailability = z.infer<typeof insertAvailabilitySchema>;
