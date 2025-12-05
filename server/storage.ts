@@ -149,6 +149,7 @@ export interface IStorage {
   getPaymentByBooking(bookingId: string): Promise<Payment | undefined>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: string, data: Partial<Payment>): Promise<Payment | undefined>;
+  updatePaymentByBooking(bookingId: string, data: Partial<Payment>): Promise<Payment | undefined>;
   getProviderEarnings(providerId: string): Promise<{ total: string; pending: string; transactions: Transaction[] }>;
 
   // Transaction operations
@@ -707,6 +708,15 @@ export class DatabaseStorage implements IStorage {
       .update(payments)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(payments.id, id))
+      .returning();
+    return payment;
+  }
+
+  async updatePaymentByBooking(bookingId: string, data: Partial<Payment>): Promise<Payment | undefined> {
+    const [payment] = await db
+      .update(payments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(payments.bookingId, bookingId))
       .returning();
     return payment;
   }

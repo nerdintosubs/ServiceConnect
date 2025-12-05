@@ -8,6 +8,7 @@ ServiceConnect is a secure marketplace platform that empowers women service prov
 - **Backend**: Express.js with TypeScript
 - **Database**: PostgreSQL with Drizzle ORM
 - **Authentication**: Replit Auth (OpenID Connect)
+- **Payments**: Stripe Connect (marketplace payments with platform fees)
 - **Routing**: Wouter (frontend), Express (backend)
 - **State Management**: TanStack Query
 
@@ -23,7 +24,10 @@ ServiceConnect is a secure marketplace platform that empowers women service prov
 │   ├── db.ts              # Database connection
 │   ├── replitAuth.ts      # Authentication handler
 │   ├── routes.ts          # API routes
-│   └── storage.ts         # Database operations
+│   ├── storage.ts         # Database operations
+│   ├── stripeClient.ts    # Stripe client and credentials
+│   ├── stripeService.ts   # Stripe Connect marketplace operations
+│   └── webhookHandlers.ts # Stripe webhook processing
 ├── shared/                 # Shared types and schemas
 │   └── schema.ts          # Drizzle schema definitions
 └── design_guidelines.md    # Frontend design specifications
@@ -41,7 +45,7 @@ ServiceConnect is a secure marketplace platform that empowers women service prov
 9. **Dark Mode**: Full theme support
 
 ## Database Tables
-- `users`: User accounts (customers and providers)
+- `users`: User accounts (customers and providers) with Stripe fields
 - `sessions`: Auth session storage
 - `services`: Services offered by providers
 - `service_categories`: Service categorization
@@ -52,6 +56,10 @@ ServiceConnect is a secure marketplace platform that empowers women service prov
 - `favorites`: Saved providers
 - `portfolio_images`: Provider portfolio
 - `availability`: Provider availability slots
+- `payments`: Payment records for bookings
+- `transactions`: Transaction history
+- `notifications`: User notifications
+- `stripe.*`: Stripe data synced via stripe-replit-sync
 
 ## API Routes
 - `GET/POST /api/auth/*`: Authentication endpoints
@@ -63,6 +71,8 @@ ServiceConnect is a secure marketplace platform that empowers women service prov
 - `GET/POST /api/conversations`: Messaging
 - `GET/POST/DELETE /api/favorites`: Favorite providers
 - `GET /api/dashboard/stats`: Dashboard statistics
+- `GET/POST /api/stripe/*`: Stripe payment endpoints (checkout, connect accounts)
+- `POST /api/stripe/webhook/:uuid`: Stripe webhooks
 
 ## Design System
 - Primary font: Inter
@@ -76,9 +86,18 @@ ServiceConnect is a secure marketplace platform that empowers women service prov
 - Run `npm run db:push` to sync database schema
 - The app runs on port 5000
 
+## Stripe Payment Flow
+1. **Provider Onboarding**: Providers create Stripe Connect Express accounts
+2. **Customer Checkout**: Customers pay via Stripe Checkout for bookings
+3. **Platform Fees**: 10% platform fee on each transaction
+4. **Webhooks**: Automatic payment status updates via managed webhooks
+
+Note: Uses price_data for dynamic pricing (marketplace model) rather than pre-created Stripe prices.
+
 ## Recent Changes (December 2024)
 - Initial project setup with full MVP implementation
 - Replit Auth integration
 - Complete frontend with landing, browse, booking, messaging pages
 - Backend API with all core CRUD operations
 - PostgreSQL database with Drizzle ORM
+- Stripe Connect integration for marketplace payments

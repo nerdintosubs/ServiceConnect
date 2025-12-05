@@ -11,6 +11,8 @@ import {
   insertReportSchema,
   insertVerificationDocumentSchema,
 } from "@shared/schema";
+import { stripeService } from "./stripeService";
+import { getStripePublishableKey } from "./stripeClient";
 
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
   // Auth middleware
@@ -594,7 +596,6 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       
       const document = await storage.createVerificationDocument(parsed.data);
       
-      // Create notification for admin (placeholder - in production this would notify admins)
       await storage.createNotification({
         userId,
         type: 'verification_submitted',
@@ -607,6 +608,212 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     } catch (error) {
       console.error("Error creating verification document:", error);
       res.status(500).json({ message: "Failed to create verification document" });
+    }
+  });
+
+  // Stripe payment routes
+  app.get("/api/stripe/publishable-key", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error getting publishable key:", error);
+      res.status(500).json({ message: "Failed to get publishable key" });
+    }
+  });
+
+  app.post("/api/stripe/create-customer", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.stripeCustomerId) {
+        return res.json({ customerId: user.stripeCustomerId });
+      }
+
+      const customer = await stripeService.createCustomer(
+        user.email || '',
+        userId,
+        `${user.firstName || ''} ${user.lastName || ''}`.trim()
+      );
+
+      await storage.updateUser(userId, { stripeCustomerId: customer.id });
+      
+      res.json({ customerId: customer.id });
+    } catch (error) {
+      console.error("Error creating Stripe customer:", error);
+      res.status(500).json({ message: "Failed to create Stripe customer" });
+    }
+  });
+
+  app.post("/api/stripe/create-connect-account", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.stripeAccountId) {
+        const status = await stripeService.getAccountStatus(user.stripeAccountId);
+        return res.json({ accountId: user.stripeAccountId, status });
+      }
+
+      const account = await stripeService.createConnectAccount(userId, user.email || '');
+      
+      await storage.updateUser(userId, { 
+        stripeAccountId: account.id,
+        stripeAccountStatus: 'pending'
+      });
+      
+      res.json({ accountId: account.id });
+    } catch (error) {
+      console.error("Error creating Connect account:", error);
+      res.status(500).json({ message: "Failed to create Connect account" });
+    }
+  });
+
+  app.post("/api/stripe/account-link", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeAccountId) {
+        return res.status(400).json({ message: "No Stripe account found" });
+      }
+
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      const accountLink = await stripeService.createAccountLink(
+        user.stripeAccountId,
+        `${baseUrl}/profile?tab=settings`,
+        `${baseUrl}/profile?tab=settings&stripe=success`
+      );
+      
+      res.json({ url: accountLink.url });
+    } catch (error) {
+      console.error("Error creating account link:", error);
+      res.status(500).json({ message: "Failed to create account link" });
+    }
+  });
+
+  app.get("/api/stripe/account-status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeAccountId) {
+        return res.json({ status: null });
+      }
+
+      const status = await stripeService.getAccountStatus(user.stripeAccountId);
+      
+      const accountStatus = status.chargesEnabled && status.payoutsEnabled ? 'active' : 'pending';
+      if (user.stripeAccountStatus !== accountStatus) {
+        await storage.updateUser(userId, { stripeAccountStatus: accountStatus });
+      }
+      
+      res.json({ status, accountId: user.stripeAccountId });
+    } catch (error) {
+      console.error("Error getting account status:", error);
+      res.status(500).json({ message: "Failed to get account status" });
+    }
+  });
+
+  app.post("/api/stripe/create-checkout", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { bookingId } = req.body;
+      
+      const booking = await storage.getBooking(bookingId);
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+
+      const customer = await storage.getUser(userId);
+      const provider = await storage.getUser(booking.providerId);
+      
+      if (!customer || !provider) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (!provider.stripeAccountId) {
+        return res.status(400).json({ message: "Provider has not set up payments" });
+      }
+
+      let customerId = customer.stripeCustomerId;
+      if (!customerId) {
+        const stripeCustomer = await stripeService.createCustomer(
+          customer.email || '',
+          userId,
+          `${customer.firstName || ''} ${customer.lastName || ''}`.trim()
+        );
+        customerId = stripeCustomer.id;
+        await storage.updateUser(userId, { stripeCustomerId: customerId });
+      }
+
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      const amount = Math.round(parseFloat(booking.totalPrice) * 100);
+      
+      const session = await stripeService.createCheckoutSession(
+        customerId,
+        bookingId,
+        booking.service?.title || 'Service Booking',
+        amount,
+        provider.stripeAccountId,
+        `${baseUrl}/bookings?success=true&bookingId=${bookingId}`,
+        `${baseUrl}/bookings?canceled=true&bookingId=${bookingId}`
+      );
+
+      const platformFee = (amount * 0.10).toFixed(2);
+      const providerAmount = (amount * 0.90 / 100).toFixed(2);
+
+      await storage.createPayment({
+        bookingId,
+        customerId: userId,
+        providerId: booking.providerId,
+        amount: booking.totalPrice,
+        platformFee,
+        providerAmount,
+        status: 'pending',
+        stripePaymentIntentId: session.payment_intent as string || null,
+      });
+      
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ message: "Failed to create checkout session" });
+    }
+  });
+
+  app.get("/api/stripe/dashboard-link", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeAccountId) {
+        return res.status(400).json({ message: "No Stripe account found" });
+      }
+
+      const loginLink = await stripeService.createLoginLink(user.stripeAccountId);
+      res.json({ url: loginLink.url });
+    } catch (error) {
+      console.error("Error creating dashboard link:", error);
+      res.status(500).json({ message: "Failed to create dashboard link" });
+    }
+  });
+
+  app.get("/api/payments/:bookingId", isAuthenticated, async (req: any, res) => {
+    try {
+      const payment = await storage.getPaymentByBooking(req.params.bookingId);
+      res.json(payment);
+    } catch (error) {
+      console.error("Error fetching payment:", error);
+      res.status(500).json({ message: "Failed to fetch payment" });
     }
   });
 }
