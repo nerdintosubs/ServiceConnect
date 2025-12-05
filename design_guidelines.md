@@ -1,180 +1,188 @@
 # ServiceConnect Design Guidelines
 
-## Design Approach
-**Reference-Based Approach** drawing from trust-focused marketplaces (Airbnb, LinkedIn) with emphasis on safety, professionalism, and transparency. The platform requires a premium, trustworthy aesthetic that prioritizes user verification and secure interactions.
+## Brand Vision
+**Women-Centric, Bold & Empowering** - A premium marketplace celebrating confident, empowered women service providers. The aesthetic is edgy yet elegant, sensuous yet professional - evoking luxury, autonomy, and sophistication through jewel-tone colors, dramatic gradients, and refined typography.
 
 ## Core Design Principles
-1. **Trust & Safety First**: Visual hierarchy emphasizes verification badges, ratings, and safety features
-2. **Dual User Experience**: Clear differentiation between service provider and customer interfaces
-3. **Professional Credibility**: Clean, modern design that balances approachability with professionalism
-4. **Transparency**: Pricing, availability, and verification status always visible
+1. **Empowerment First**: Visual language celebrates feminine strength, independence, and confidence
+2. **Sensuous Elegance**: Bold colors, dramatic lighting effects, and luxurious textures without being explicit
+3. **Trust Through Sophistication**: Premium aesthetic builds credibility through refined design
+4. **Inclusive Representation**: Diverse women in creative, powerful, artistic settings
+
+---
+
+## Color System (Jewel-Tone Palette)
+
+### Primary Colors
+- **Deep Plum (Primary)**: HSL 330 70% 40% - Rich, confident, feminine
+- **Rose Gold Accent**: HSL 12 50% 70% - Warm, luxurious highlights
+- **Champagne**: HSL 35 40% 90% - Soft, elegant backgrounds
+
+### Supporting Colors
+- **Noir**: HSL 260 20% 10% - Deep, dramatic backgrounds
+- **Midnight Purple**: HSL 280 40% 20% - Card backgrounds, overlays
+- **Blush Pink**: HSL 350 60% 85% - Subtle accents, hover states
+- **Gold Shimmer**: HSL 45 80% 60% - Premium badges, highlights
+
+### Gradient Treatments
+- **Hero Gradient**: from-rose-900/90 via-purple-900/80 to-slate-950
+- **Card Accent**: from-pink-500/20 to-purple-600/20
+- **CTA Glow**: from-rose-500 to-fuchsia-600
+- **Sensuous Overlay**: bg-gradient-to-br from-black/60 via-purple-950/40 to-rose-950/30
 
 ---
 
 ## Typography System
 
-**Font Stack**: Inter (primary) from Google Fonts
-- **Hero Headlines**: 3xl to 5xl, font-weight-700
-- **Section Headers**: 2xl to 3xl, font-weight-600
-- **Card Titles/Names**: lg to xl, font-weight-600
-- **Body Text**: base (16px), font-weight-400, line-height-relaxed
-- **Metadata/Labels**: sm, font-weight-500
-- **Micro-text**: xs, font-weight-400
+### Display Font
+**Playfair Display** (serif) for hero headlines - elegant, editorial, sensuous
+- Hero Headlines: 4xl to 6xl, font-weight-700, italic for emphasis
+- Feature Titles: 2xl to 3xl, font-weight-600
+
+### Body Font  
+**Inter** (sans-serif) for readability
+- Section Headers: xl to 2xl, font-weight-600, tracking-tight
+- Body Text: base (16px), font-weight-400
+- Labels/Metadata: sm, font-weight-500, uppercase tracking-wide
+- Micro-text: xs, font-weight-400
+
+### Typography Effects
+- Use italics for emotional emphasis in headlines
+- Uppercase with letter-spacing for badges and labels
+- Mix serif display with sans-serif body for contrast
 
 ---
 
-## Layout System
+## Visual Elements
 
-**Spacing Primitives**: Use Tailwind units of **2, 4, 6, 8, 12, 16, 24**
-- Component padding: p-4 to p-8
-- Section spacing: py-12 to py-24
-- Card gaps: gap-6 to gap-8
-- Element margins: mb-2, mb-4, mb-6
+### Gradients & Overlays
+- Dark washes on images for text readability
+- Subtle gradient borders on cards
+- Glassmorphism effects: backdrop-blur-xl with bg-white/5 or bg-black/20
+- Rose/purple glow effects on hover
 
-**Container Strategy**:
-- Main content: max-w-7xl mx-auto
-- Forms/focused content: max-w-2xl mx-auto
-- Profile cards grid: grid-cols-1 md:grid-cols-2 lg:grid-cols-3
+### Shadows & Depth
+- Soft shadows with purple/rose tint: shadow-xl shadow-purple-500/10
+- Glow effects on CTAs: shadow-lg shadow-rose-500/30
+- Elevated cards with subtle luminance
+
+### Imagery Direction
+- **Style**: Cinematic, high-contrast, chiaroscuro lighting
+- **Subjects**: Confident, diverse women in luxurious/artistic settings
+- **Mood**: Empowering, mysterious, sophisticated
+- **Treatment**: Dark overlays, warm highlights, selective color grading
+- Avoid: Clinical/corporate imagery, overly casual photos
 
 ---
 
-## Component Library
+## Component Styling
 
 ### Navigation
-- **Sticky header** with subtle shadow on scroll
-- Logo left, navigation center, user profile/auth right
-- Clear "Switch to Provider" / "Switch to Customer" toggle for dual-role users
-- Mobile: Hamburger menu with slide-out drawer
+- Transparent to solid on scroll
+- Logo in rose/gold gradient text
+- Hover states with subtle glow underlines
+- CTA button: Gradient fill with glow effect
 
-### Hero Section (Landing Page)
-- **Full-width hero** with professional lifestyle image showing diverse women in creative/professional settings
-- Image overlay with semi-transparent gradient for text readability
-- Centered headline + subheadline + dual CTAs ("Get Started as Provider" / "Find Services")
-- Height: 70vh to 80vh
-- Buttons on hero: backdrop-blur-sm with subtle background
+### Hero Sections
+- Full-bleed imagery with dramatic dark gradient overlay
+- Large serif headline with italic flourishes
+- Centered layout with ample breathing room
+- Glass-effect CTA buttons with backdrop blur
 
-### Service Provider Cards
-**Grid Layout**: 3 columns desktop, 2 tablet, 1 mobile
-- Large square/portrait profile photo (aspect-ratio-3/4)
-- Verification badge overlay (top-right corner of photo)
-- Provider name + headline (e.g., "Professional Photographer")
-- Star rating with review count
-- Starting price badge
-- Location indicator
-- Hover: subtle elevation increase (shadow-md to shadow-lg)
+### Cards (Provider/Service)
+- Dark card backgrounds (bg-card with noir undertones)
+- Subtle gradient border on hover
+- Rose glow verification badges
+- Photo overlays with vignette effect
+- Rounded corners: rounded-xl
 
-### User Profiles (Full Page)
-**Two-column layout** (desktop):
-- Left: Profile photo, verification badges, stats, availability calendar
-- Right: About section, services list, portfolio/gallery grid, reviews
+### Buttons
+- **Primary**: Gradient from rose to fuchsia, glow shadow
+- **Secondary**: Glass effect with border
+- **Ghost**: Subtle hover glow, no fill
+- All buttons: rounded-full or rounded-lg, comfortable padding
 
-### Booking Interface
-- **Multi-step form** with progress indicator at top
-- Service selection → Date/Time picker → Message → Review & Confirm
-- Sticky sidebar showing booking summary with pricing breakdown
-- Clear cancellation policy displayed
+### Verification Badges
+- Rose gold background with dark text
+- Subtle shimmer/glow effect
+- Premium feel with icon + label
 
-### Verification System
-**Badge Components**:
-- ID Verified badge (checkmark icon)
-- Background Check badge (shield icon)
-- Premium Member badge (star icon)
-- Display prominently on cards and profiles with icons from Heroicons
-
-### Review Cards
-- 5-star rating display with filled/outlined stars
-- Reviewer name + verified badge + date
-- Review text with "Read more" expansion
-- Service type indicator
-
-### Messaging Interface
-- **Split-pane design**: Conversation list left (1/3 width), active chat right (2/3 width)
-- Message bubbles with sender/receiver differentiation
-- Typing indicators
-- Attachment support with preview thumbnails
-- Booking context card pinned at top of relevant conversations
-
-### Dashboards
-
-**Provider Dashboard**:
-- Stats cards row: Upcoming Bookings, Total Earnings, Average Rating, Response Time
-- Upcoming appointments list
-- Recent messages preview
-- Quick actions: Update Availability, Edit Profile, View Analytics
-
-**Customer Dashboard**:
-- Upcoming bookings grid with service provider info
-- Favorites list
-- Booking history with "Rebook" and "Review" CTAs
-- Recommended providers carousel
-
-### Search & Filters
-- **Top search bar** with autocomplete
-- **Sidebar filters** (collapsible on mobile):
-  - Service category checkboxes
-  - Price range slider
-  - Location radius
-  - Availability date picker
-  - Verification filters (only verified, background checked)
-- Active filters displayed as removable chips below search
-
-### Trust & Safety Elements
-- Safety tips accordion on booking pages
-- Report/Block buttons accessible but not prominent
-- Emergency contact information in footer
-- Privacy indicators (e.g., "Phone number hidden until booking confirmed")
+### Form Elements
+- Dark input backgrounds
+- Rose/purple focus rings
+- Floating labels with elegant transitions
 
 ---
 
-## Images
+## Page-Specific Guidelines
 
-**Hero Image**: Professional lifestyle photograph showing confident, diverse women in creative/business settings. Should convey empowerment, professionalism, and approachability. Dimensions: 1920x1080 minimum.
+### Landing Page
+- Dramatic hero with empowering imagery
+- Dark gradient sections alternating with lighter content
+- Feature sections with icon highlights in rose/gold
+- Testimonials with elegant card styling
+- Bold CTA section with gradient background
 
-**Service Provider Photos**: High-quality portraits and portfolio images. Encourage professional headshots for profile pictures.
+### Become a Provider Page
+- Empowerment-focused messaging
+- Benefits highlighted with jewel-tone icons
+- Step-by-step process with numbered gradient circles
+- Earnings showcase with bold typography
+- Strong call-to-action with confident language
 
-**Category Icons**: Use Heroicons for service category representations (camera for photography, calendar for meetings, etc.)
+### Provider Profiles
+- Large hero image with dark overlay
+- Elegant name display with serif typography
+- Portfolio grid with hover zoom effects
+- Reviews with rose accent styling
 
-**Trust Badges**: Icon-based verification badges using Heroicons shield, check-circle, and star icons
+### Browse/Search
+- Dark filter sidebar with glowing active states
+- Provider cards with consistent dark aesthetic
+- Category chips with gradient fills
 
----
-
-## Page-Specific Layouts
-
-### Landing Page Sections
-1. Hero (with image as described)
-2. How It Works (3-column process cards with numbered icons)
-3. Featured Providers (carousel of top-rated provider cards)
-4. Safety & Trust section (icon + text blocks highlighting verification)
-5. Categories grid (6-8 service categories with representative images)
-6. Testimonials (2-column layout with customer + provider testimonials)
-7. CTA section (centered with dual signup buttons)
-
-### Browse Services Page
-- Filter sidebar + main grid layout
-- Sort dropdown (top-right)
-- Pagination or infinite scroll
-
-### Individual Service Page
-- Breadcrumb navigation
-- Provider profile header
-- Tabbed content: About, Services & Pricing, Portfolio, Reviews, Availability
-- Sticky "Book Now" button
-
----
-
-## Accessibility & Interaction
-- Focus states with visible outlines
-- Sufficient touch targets (min 44x44px)
-- Clear error states on forms with red indicators
-- Success confirmations with green check icons
-- Loading states with skeleton screens for cards
-- Keyboard navigation support throughout
+### Messaging
+- Dark chat canvas (noir background)
+- Sender bubbles: Gradient rose to purple
+- Receiver bubbles: Dark glass effect
+- Elegant timestamps with muted styling
 
 ---
 
-## Mobile Considerations
-- Bottom navigation bar for main sections (mobile only)
-- Collapsible filters in modal overlay
-- Simplified grid to single column
-- Sticky "Book Now" footer button on service pages
-- Touch-optimized calendar picker
+## Interaction & Animation
+
+### Hover Effects
+- Subtle glow increase
+- Gentle scale (1.02 max)
+- Color temperature shift toward warmer tones
+- Never change layout on hover
+
+### Transitions
+- Smooth, elegant timing: 200-300ms ease-out
+- Fade effects for overlays
+- Subtle parallax on hero sections
+
+### Focus States
+- Rose-tinted focus rings
+- High contrast for accessibility
+- Visible but elegant
+
+---
+
+## Accessibility
+
+- Maintain WCAG AA contrast ratios
+- Focus states clearly visible
+- Touch targets min 44x44px
+- Dark theme is primary, light theme optional
+- Screen reader friendly labels
+
+---
+
+## Responsive Design
+
+- Mobile-first approach
+- Single column on mobile
+- Preserved dramatic aesthetic on all sizes
+- Touch-optimized interactions
+- Collapsible navigation with hamburger menu

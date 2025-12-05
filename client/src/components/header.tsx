@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
-import { Menu, X, Search, MessageSquare, Calendar, User, LogOut, Settings, LayoutDashboard } from "lucide-react";
+import { Menu, X, Search, MessageSquare, Calendar, User, LogOut, Settings, LayoutDashboard, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 export function Header() {
@@ -31,15 +31,15 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary">
-                <span className="text-lg font-bold text-primary-foreground">S</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-600 shadow-lg shadow-primary/20">
+                <Sparkles className="h-5 w-5 text-white" />
               </div>
-              <span className="hidden text-xl font-semibold sm:inline-block" data-testid="text-logo">
+              <span className="hidden text-xl font-semibold bg-gradient-to-r from-primary to-fuchsia-600 bg-clip-text text-transparent sm:inline-block" data-testid="text-logo">
                 ServiceConnect
               </span>
             </Link>
@@ -72,17 +72,21 @@ export function Header() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="relative h-9 w-9 rounded-full" data-testid="button-user-menu">
-                    <Avatar className="h-9 w-9">
+                    <Avatar className="h-9 w-9 ring-2 ring-primary/20">
                       <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || "User"} className="object-cover" />
-                      <AvatarFallback>{getInitials(user.firstName, user.lastName)}</AvatarFallback>
+                      <AvatarFallback className="bg-gradient-to-br from-primary/20 to-fuchsia-500/20 text-primary">
+                        {getInitials(user.firstName, user.lastName)}
+                      </AvatarFallback>
                     </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end">
                   <div className="flex items-center gap-2 p-2">
-                    <Avatar className="h-10 w-10">
+                    <Avatar className="h-10 w-10 ring-2 ring-primary/20">
                       <AvatarImage src={user.profileImageUrl || undefined} className="object-cover" />
-                      <AvatarFallback>{getInitials(user.firstName, user.lastName)}</AvatarFallback>
+                      <AvatarFallback className="bg-gradient-to-br from-primary/20 to-fuchsia-500/20 text-primary">
+                        {getInitials(user.firstName, user.lastName)}
+                      </AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col">
                       <span className="text-sm font-medium" data-testid="text-user-name">
@@ -127,7 +131,7 @@ export function Header() {
                   </Button>
                 </a>
                 <a href="/api/login">
-                  <Button size="sm" data-testid="button-get-started">
+                  <Button size="sm" className="bg-gradient-to-r from-primary to-fuchsia-600 border-0" data-testid="button-get-started">
                     Get Started
                   </Button>
                 </a>
@@ -147,7 +151,7 @@ export function Header() {
         </div>
 
         {mobileMenuOpen && isAuthenticated && (
-          <nav className="border-t py-4 md:hidden">
+          <nav className="border-t border-border/50 py-4 md:hidden">
             <div className="flex flex-col gap-2">
               {navLinks.map((link) => (
                 <Link key={link.href} href={link.href}>
