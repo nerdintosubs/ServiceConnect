@@ -14,6 +14,7 @@ import Bookings from "@/pages/bookings";
 import Messages from "@/pages/messages";
 import Book from "@/pages/book";
 import Profile from "@/pages/profile";
+import BecomeProvider from "@/pages/become-provider";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -25,6 +26,7 @@ function Router() {
           <Route path="/" component={Landing} />
           <Route path="/browse" component={Browse} />
           <Route path="/provider/:id" component={ProviderProfile} />
+          <Route path="/become-provider" component={BecomeProvider} />
         </>
       ) : (
         <>
@@ -38,6 +40,7 @@ function Router() {
           <Route path="/messages" component={Messages} />
           <Route path="/profile" component={Profile} />
           <Route path="/settings" component={Profile} />
+          <Route path="/become-provider" component={BecomeProvider} />
         </>
       )}
       <Route component={NotFound} />
