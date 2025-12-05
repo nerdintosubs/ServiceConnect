@@ -31,10 +31,28 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
   });
 
   // Profile routes
+  app.get("/api/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        console.log(`[PROFILE] User not found: ${userId}`);
+        return res.status(404).json({ message: "User not found" });
+      }
+      console.log(`[PROFILE] Fetched profile for user: ${userId}`);
+      res.json(user);
+    } catch (error) {
+      console.error("[PROFILE] Error fetching profile:", error);
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
+
   app.patch("/api/profile", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const { firstName, lastName, phone, location, headline, bio, role } = req.body;
+      
+      console.log(`[PROFILE] Updating profile for user: ${userId}`, { role });
       
       const updatedUser = await storage.updateUser(userId, {
         firstName,
@@ -46,9 +64,10 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         role,
       });
       
+      console.log(`[PROFILE] Profile updated successfully for user: ${userId}`);
       res.json(updatedUser);
     } catch (error) {
-      console.error("Error updating profile:", error);
+      console.error("[PROFILE] Error updating profile:", error);
       res.status(500).json({ message: "Failed to update profile" });
     }
   });
@@ -182,6 +201,8 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
   app.post("/api/bookings", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log(`[BOOKING] Creating new booking for customer: ${userId}`, { serviceId: req.body.serviceId, providerId: req.body.providerId });
+      
       const bookingData = {
         ...req.body,
         customerId: userId,
@@ -190,23 +211,27 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       
       const parsed = insertBookingSchema.safeParse(bookingData);
       if (!parsed.success) {
+        console.log(`[BOOKING] Validation failed for user: ${userId}`, parsed.error.errors);
         return res.status(400).json({ message: "Invalid booking data", errors: parsed.error.errors });
       }
       
       const booking = await storage.createBooking(parsed.data);
+      console.log(`[BOOKING] Booking created successfully: ${booking.id} for customer: ${userId}`);
       res.status(201).json(booking);
     } catch (error) {
-      console.error("Error creating booking:", error);
+      console.error("[BOOKING] Error creating booking:", error);
       res.status(500).json({ message: "Failed to create booking" });
     }
   });
 
   app.patch("/api/bookings/:id", isAuthenticated, async (req: any, res) => {
     try {
+      console.log(`[BOOKING] Updating booking: ${req.params.id}`, req.body);
       const booking = await storage.updateBooking(req.params.id, req.body);
+      console.log(`[BOOKING] Booking updated: ${req.params.id}, new status: ${booking?.status}`);
       res.json(booking);
     } catch (error) {
-      console.error("Error updating booking:", error);
+      console.error("[BOOKING] Error updating booking:", error);
       res.status(500).json({ message: "Failed to update booking" });
     }
   });
@@ -260,10 +285,13 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       const userId = req.user.claims.sub;
       const { participantId } = req.body;
       
+      console.log(`[CONVERSATION] Creating/getting conversation between users: ${userId} and ${participantId}`);
+      
       const conversation = await storage.getOrCreateConversation(userId, participantId);
+      console.log(`[CONVERSATION] Conversation ready: ${conversation.id}`);
       res.json(conversation);
     } catch (error) {
-      console.error("Error creating conversation:", error);
+      console.error("[CONVERSATION] Error creating conversation:", error);
       res.status(500).json({ message: "Failed to create conversation" });
     }
   });
@@ -287,6 +315,8 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
   app.post("/api/conversations/:id/messages", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log(`[MESSAGE] New message from user: ${userId} in conversation: ${req.params.id}`);
+      
       const messageData = {
         conversationId: req.params.id,
         senderId: userId,
@@ -295,13 +325,15 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       
       const parsed = insertMessageSchema.safeParse(messageData);
       if (!parsed.success) {
+        console.log(`[MESSAGE] Validation failed`, parsed.error.errors);
         return res.status(400).json({ message: "Invalid message data", errors: parsed.error.errors });
       }
       
       const message = await storage.createMessage(parsed.data);
+      console.log(`[MESSAGE] Message created: ${message.id}`);
       res.status(201).json(message);
     } catch (error) {
-      console.error("Error creating message:", error);
+      console.error("[MESSAGE] Error creating message:", error);
       res.status(500).json({ message: "Failed to create message" });
     }
   });
@@ -625,13 +657,17 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
   app.post("/api/stripe/create-customer", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log(`[STRIPE] Creating Stripe customer for user: ${userId}`);
+      
       const user = await storage.getUser(userId);
       
       if (!user) {
+        console.log(`[STRIPE] User not found: ${userId}`);
         return res.status(404).json({ message: "User not found" });
       }
 
       if (user.stripeCustomerId) {
+        console.log(`[STRIPE] User already has Stripe customer: ${userId}`);
         return res.json({ customerId: user.stripeCustomerId });
       }
 
@@ -642,10 +678,11 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       );
 
       await storage.updateUser(userId, { stripeCustomerId: customer.id });
+      console.log(`[STRIPE] Stripe customer created: ${customer.id} for user: ${userId}`);
       
       res.json({ customerId: customer.id });
     } catch (error) {
-      console.error("Error creating Stripe customer:", error);
+      console.error("[STRIPE] Error creating Stripe customer:", error);
       res.status(500).json({ message: "Failed to create Stripe customer" });
     }
   });
@@ -653,13 +690,17 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
   app.post("/api/stripe/create-connect-account", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log(`[STRIPE] Creating Connect account for user: ${userId}`);
+      
       const user = await storage.getUser(userId);
       
       if (!user) {
+        console.log(`[STRIPE] User not found: ${userId}`);
         return res.status(404).json({ message: "User not found" });
       }
 
       if (user.stripeAccountId) {
+        console.log(`[STRIPE] User already has Connect account: ${userId}`);
         const status = await stripeService.getAccountStatus(user.stripeAccountId);
         return res.json({ accountId: user.stripeAccountId, status });
       }
@@ -671,9 +712,10 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         stripeAccountStatus: 'pending'
       });
       
+      console.log(`[STRIPE] Connect account created: ${account.id} for user: ${userId}`);
       res.json({ accountId: account.id });
     } catch (error) {
-      console.error("Error creating Connect account:", error);
+      console.error("[STRIPE] Error creating Connect account:", error);
       res.status(500).json({ message: "Failed to create Connect account" });
     }
   });
@@ -729,8 +771,11 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       const userId = req.user.claims.sub;
       const { bookingId } = req.body;
       
+      console.log(`[PAYMENT] Creating checkout for booking: ${bookingId} by customer: ${userId}`);
+      
       const booking = await storage.getBooking(bookingId);
       if (!booking) {
+        console.log(`[PAYMENT] Booking not found: ${bookingId}`);
         return res.status(404).json({ message: "Booking not found" });
       }
 
@@ -738,15 +783,18 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
       const provider = await storage.getUser(booking.providerId);
       
       if (!customer || !provider) {
+        console.log(`[PAYMENT] User not found - customer: ${userId}, provider: ${booking.providerId}`);
         return res.status(404).json({ message: "User not found" });
       }
 
       if (!provider.stripeAccountId) {
+        console.log(`[PAYMENT] Provider has no Stripe account: ${booking.providerId}`);
         return res.status(400).json({ message: "Provider has not set up payments" });
       }
 
       let customerId = customer.stripeCustomerId;
       if (!customerId) {
+        console.log(`[PAYMENT] Creating Stripe customer for user: ${userId}`);
         const stripeCustomer = await stripeService.createCustomer(
           customer.email || '',
           userId,
@@ -758,6 +806,8 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
 
       const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
       const amount = Math.round(parseFloat(booking.totalPrice) * 100);
+      
+      console.log(`[PAYMENT] Creating Stripe checkout session for amount: ${amount} cents`);
       
       const session = await stripeService.createCheckoutSession(
         customerId,
@@ -783,9 +833,10 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         stripePaymentIntentId: session.payment_intent as string || null,
       });
       
+      console.log(`[PAYMENT] Payment record created for booking: ${bookingId}, checkout URL generated`);
       res.json({ url: session.url });
     } catch (error) {
-      console.error("Error creating checkout session:", error);
+      console.error("[PAYMENT] Error creating checkout session:", error);
       res.status(500).json({ message: "Failed to create checkout session" });
     }
   });

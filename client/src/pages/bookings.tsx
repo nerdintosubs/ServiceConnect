@@ -34,7 +34,14 @@ export default function Bookings() {
   const [activeTab, setActiveTab] = useState("upcoming");
 
   const { data: bookings, isLoading } = useQuery<BookingWithDetails[]>({
-    queryKey: ["/api/bookings", { status: activeTab }],
+    queryKey: ["/api/bookings", activeTab],
+    queryFn: async () => {
+      const res = await fetch(`/api/bookings?status=${activeTab}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch bookings");
+      return res.json();
+    },
     enabled: !!user,
   });
 
