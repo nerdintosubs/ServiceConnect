@@ -2,7 +2,15 @@ import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertBookingSchema, insertReviewSchema, insertMessageSchema, insertServiceSchema } from "@shared/schema";
+import { 
+  insertBookingSchema, 
+  insertReviewSchema, 
+  insertMessageSchema, 
+  insertServiceSchema,
+  insertEmergencyContactSchema,
+  insertReportSchema,
+  insertVerificationDocumentSchema,
+} from "@shared/schema";
 
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
   // Auth middleware
@@ -367,6 +375,238 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     } catch (error) {
       console.error("Error fetching categories:", error);
       res.status(500).json({ message: "Failed to fetch categories" });
+    }
+  });
+
+  // Notification routes
+  app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const unreadOnly = req.query.unreadOnly === 'true';
+      const notifications = await storage.getNotifications(userId, unreadOnly);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/notifications/unread-count", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const count = await storage.getUnreadNotificationCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ message: "Failed to fetch unread count" });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.markNotificationRead(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking notification read:", error);
+      res.status(500).json({ message: "Failed to mark notification read" });
+    }
+  });
+
+  app.post("/api/notifications/read-all", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.markAllNotificationsRead(userId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking all notifications read:", error);
+      res.status(500).json({ message: "Failed to mark all notifications read" });
+    }
+  });
+
+  // Provider earnings/analytics routes
+  app.get("/api/earnings", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const earnings = await storage.getProviderEarnings(userId);
+      res.json(earnings);
+    } catch (error) {
+      console.error("Error fetching earnings:", error);
+      res.status(500).json({ message: "Failed to fetch earnings" });
+    }
+  });
+
+  app.get("/api/transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const transactions = await storage.getTransactions(userId);
+      res.json(transactions);
+    } catch (error) {
+      console.error("Error fetching transactions:", error);
+      res.status(500).json({ message: "Failed to fetch transactions" });
+    }
+  });
+
+  // Emergency contact routes
+  app.get("/api/emergency-contacts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const contacts = await storage.getEmergencyContacts(userId);
+      res.json(contacts);
+    } catch (error) {
+      console.error("Error fetching emergency contacts:", error);
+      res.status(500).json({ message: "Failed to fetch emergency contacts" });
+    }
+  });
+
+  app.post("/api/emergency-contacts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = insertEmergencyContactSchema.safeParse({ ...req.body, userId });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid contact data", errors: parsed.error.errors });
+      }
+      
+      const contact = await storage.createEmergencyContact(parsed.data);
+      res.status(201).json(contact);
+    } catch (error) {
+      console.error("Error creating emergency contact:", error);
+      res.status(500).json({ message: "Failed to create emergency contact" });
+    }
+  });
+
+  app.patch("/api/emergency-contacts/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const contact = await storage.updateEmergencyContact(req.params.id, req.body);
+      res.json(contact);
+    } catch (error) {
+      console.error("Error updating emergency contact:", error);
+      res.status(500).json({ message: "Failed to update emergency contact" });
+    }
+  });
+
+  app.delete("/api/emergency-contacts/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.deleteEmergencyContact(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting emergency contact:", error);
+      res.status(500).json({ message: "Failed to delete emergency contact" });
+    }
+  });
+
+  // Report routes
+  app.post("/api/reports", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = insertReportSchema.safeParse({ ...req.body, reporterId: userId });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid report data", errors: parsed.error.errors });
+      }
+      
+      const report = await storage.createReport(parsed.data);
+      
+      // Create notification for reported user
+      await storage.createNotification({
+        userId: req.body.reportedUserId,
+        type: 'report',
+        title: 'Account Report',
+        message: 'A report has been filed regarding your account. Our team will review it.',
+        data: { reportId: report.id },
+      });
+      
+      res.status(201).json(report);
+    } catch (error) {
+      console.error("Error creating report:", error);
+      res.status(500).json({ message: "Failed to create report" });
+    }
+  });
+
+  // Block user routes
+  app.get("/api/blocked-users", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const blockedUsers = await storage.getBlockedUsers(userId);
+      res.json(blockedUsers);
+    } catch (error) {
+      console.error("Error fetching blocked users:", error);
+      res.status(500).json({ message: "Failed to fetch blocked users" });
+    }
+  });
+
+  app.post("/api/block-user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const block = await storage.blockUser({
+        blockerId: userId,
+        blockedId: req.body.blockedId,
+      });
+      res.status(201).json(block);
+    } catch (error) {
+      console.error("Error blocking user:", error);
+      res.status(500).json({ message: "Failed to block user" });
+    }
+  });
+
+  app.delete("/api/unblock-user/:blockedId", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.unblockUser(userId, req.params.blockedId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error unblocking user:", error);
+      res.status(500).json({ message: "Failed to unblock user" });
+    }
+  });
+
+  app.get("/api/is-blocked/:userId", isAuthenticated, async (req: any, res) => {
+    try {
+      const currentUserId = req.user.claims.sub;
+      const isBlocked = await storage.isBlocked(currentUserId, req.params.userId);
+      res.json({ isBlocked });
+    } catch (error) {
+      console.error("Error checking block status:", error);
+      res.status(500).json({ message: "Failed to check block status" });
+    }
+  });
+
+  // Verification document routes
+  app.get("/api/verification-documents", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const documents = await storage.getVerificationDocuments(userId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching verification documents:", error);
+      res.status(500).json({ message: "Failed to fetch verification documents" });
+    }
+  });
+
+  app.post("/api/verification-documents", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = insertVerificationDocumentSchema.safeParse({ ...req.body, userId });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid document data", errors: parsed.error.errors });
+      }
+      
+      const document = await storage.createVerificationDocument(parsed.data);
+      
+      // Create notification for admin (placeholder - in production this would notify admins)
+      await storage.createNotification({
+        userId,
+        type: 'verification_submitted',
+        title: 'Verification Submitted',
+        message: 'Your verification documents have been submitted and are being reviewed.',
+        data: { documentId: document.id },
+      });
+      
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Error creating verification document:", error);
+      res.status(500).json({ message: "Failed to create verification document" });
     }
   });
 }

@@ -9,6 +9,13 @@ import {
   portfolioImages,
   availability,
   serviceCategories,
+  payments,
+  transactions,
+  notifications,
+  verificationDocuments,
+  emergencyContacts,
+  reports,
+  userBlocks,
   type User,
   type UpsertUser,
   type Service,
@@ -29,6 +36,20 @@ import {
   type InsertAvailability,
   type ServiceCategory,
   type InsertServiceCategory,
+  type Payment,
+  type InsertPayment,
+  type Transaction,
+  type InsertTransaction,
+  type Notification,
+  type InsertNotification,
+  type VerificationDocument,
+  type InsertVerificationDocument,
+  type EmergencyContact,
+  type InsertEmergencyContact,
+  type Report,
+  type InsertReport,
+  type UserBlock,
+  type InsertUserBlock,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, gte, lte, ilike, inArray } from "drizzle-orm";
@@ -122,6 +143,47 @@ export interface IStorage {
     responseTime?: string;
     completedBookings?: number;
   }>;
+
+  // Payment operations
+  getPayment(id: string): Promise<Payment | undefined>;
+  getPaymentByBooking(bookingId: string): Promise<Payment | undefined>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: string, data: Partial<Payment>): Promise<Payment | undefined>;
+  getProviderEarnings(providerId: string): Promise<{ total: string; pending: string; transactions: Transaction[] }>;
+
+  // Transaction operations
+  getTransactions(userId: string): Promise<Transaction[]>;
+  createTransaction(transaction: InsertTransaction): Promise<Transaction>;
+
+  // Notification operations
+  getNotifications(userId: string, unreadOnly?: boolean): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationRead(id: string): Promise<void>;
+  markAllNotificationsRead(userId: string): Promise<void>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+
+  // Verification document operations
+  getVerificationDocuments(userId: string): Promise<VerificationDocument[]>;
+  createVerificationDocument(doc: InsertVerificationDocument): Promise<VerificationDocument>;
+  updateVerificationDocument(id: string, data: Partial<VerificationDocument>): Promise<VerificationDocument | undefined>;
+  getPendingVerifications(): Promise<(VerificationDocument & { user?: User })[]>;
+
+  // Emergency contact operations
+  getEmergencyContacts(userId: string): Promise<EmergencyContact[]>;
+  createEmergencyContact(contact: InsertEmergencyContact): Promise<EmergencyContact>;
+  updateEmergencyContact(id: string, data: Partial<EmergencyContact>): Promise<EmergencyContact | undefined>;
+  deleteEmergencyContact(id: string): Promise<void>;
+
+  // Report operations
+  createReport(report: InsertReport): Promise<Report>;
+  getReports(status?: string): Promise<(Report & { reporter?: User; reportedUser?: User })[]>;
+  updateReport(id: string, data: Partial<Report>): Promise<Report | undefined>;
+
+  // User block operations
+  isBlocked(blockerId: string, blockedId: string): Promise<boolean>;
+  blockUser(block: InsertUserBlock): Promise<UserBlock>;
+  unblockUser(blockerId: string, blockedId: string): Promise<void>;
+  getBlockedUsers(userId: string): Promise<(UserBlock & { blockedUser?: User })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -622,6 +684,236 @@ export class DatabaseStorage implements IStorage {
       responseTime: "< 1hr",
       completedBookings: Number(completedBookingsQuery[0]?.count || 0),
     };
+  }
+
+  // Payment operations
+  async getPayment(id: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    return payment;
+  }
+
+  async getPaymentByBooking(bookingId: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.bookingId, bookingId));
+    return payment;
+  }
+
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const [newPayment] = await db.insert(payments).values(payment).returning();
+    return newPayment;
+  }
+
+  async updatePayment(id: string, data: Partial<Payment>): Promise<Payment | undefined> {
+    const [payment] = await db
+      .update(payments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(payments.id, id))
+      .returning();
+    return payment;
+  }
+
+  async getProviderEarnings(providerId: string): Promise<{ total: string; pending: string; transactions: Transaction[] }> {
+    const completedPayments = await db
+      .select({ total: sql<string>`COALESCE(SUM(CAST(${payments.providerAmount} AS DECIMAL)), 0)` })
+      .from(payments)
+      .where(and(eq(payments.providerId, providerId), eq(payments.status, 'succeeded')));
+
+    const pendingPayments = await db
+      .select({ total: sql<string>`COALESCE(SUM(CAST(${payments.providerAmount} AS DECIMAL)), 0)` })
+      .from(payments)
+      .where(and(eq(payments.providerId, providerId), eq(payments.status, 'pending')));
+
+    const transactionsList = await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.userId, providerId))
+      .orderBy(desc(transactions.createdAt))
+      .limit(50);
+
+    return {
+      total: parseFloat(completedPayments[0]?.total || "0").toFixed(2),
+      pending: parseFloat(pendingPayments[0]?.total || "0").toFixed(2),
+      transactions: transactionsList,
+    };
+  }
+
+  // Transaction operations
+  async getTransactions(userId: string): Promise<Transaction[]> {
+    return db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.userId, userId))
+      .orderBy(desc(transactions.createdAt));
+  }
+
+  async createTransaction(transaction: InsertTransaction): Promise<Transaction> {
+    const [newTransaction] = await db.insert(transactions).values(transaction).returning();
+    return newTransaction;
+  }
+
+  // Notification operations
+  async getNotifications(userId: string, unreadOnly = false): Promise<Notification[]> {
+    const query = unreadOnly
+      ? and(eq(notifications.userId, userId), eq(notifications.isRead, false))
+      : eq(notifications.userId, userId);
+
+    return db
+      .select()
+      .from(notifications)
+      .where(query)
+      .orderBy(desc(notifications.createdAt))
+      .limit(50);
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const [newNotification] = await db.insert(notifications).values(notification).returning();
+    return newNotification;
+  }
+
+  async markNotificationRead(id: string): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, userId));
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(notifications)
+      .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+    return Number(result?.count || 0);
+  }
+
+  // Verification document operations
+  async getVerificationDocuments(userId: string): Promise<VerificationDocument[]> {
+    return db
+      .select()
+      .from(verificationDocuments)
+      .where(eq(verificationDocuments.userId, userId))
+      .orderBy(desc(verificationDocuments.createdAt));
+  }
+
+  async createVerificationDocument(doc: InsertVerificationDocument): Promise<VerificationDocument> {
+    const [newDoc] = await db.insert(verificationDocuments).values(doc).returning();
+    return newDoc;
+  }
+
+  async updateVerificationDocument(id: string, data: Partial<VerificationDocument>): Promise<VerificationDocument | undefined> {
+    const [doc] = await db
+      .update(verificationDocuments)
+      .set(data)
+      .where(eq(verificationDocuments.id, id))
+      .returning();
+    return doc;
+  }
+
+  async getPendingVerifications(): Promise<(VerificationDocument & { user?: User })[]> {
+    const docs = await db
+      .select()
+      .from(verificationDocuments)
+      .where(eq(verificationDocuments.status, 'pending'))
+      .orderBy(verificationDocuments.createdAt);
+
+    return Promise.all(
+      docs.map(async (doc) => {
+        const [user] = await db.select().from(users).where(eq(users.id, doc.userId));
+        return { ...doc, user };
+      })
+    );
+  }
+
+  // Emergency contact operations
+  async getEmergencyContacts(userId: string): Promise<EmergencyContact[]> {
+    return db
+      .select()
+      .from(emergencyContacts)
+      .where(eq(emergencyContacts.userId, userId))
+      .orderBy(desc(emergencyContacts.isPrimary));
+  }
+
+  async createEmergencyContact(contact: InsertEmergencyContact): Promise<EmergencyContact> {
+    const [newContact] = await db.insert(emergencyContacts).values(contact).returning();
+    return newContact;
+  }
+
+  async updateEmergencyContact(id: string, data: Partial<EmergencyContact>): Promise<EmergencyContact | undefined> {
+    const [contact] = await db
+      .update(emergencyContacts)
+      .set(data)
+      .where(eq(emergencyContacts.id, id))
+      .returning();
+    return contact;
+  }
+
+  async deleteEmergencyContact(id: string): Promise<void> {
+    await db.delete(emergencyContacts).where(eq(emergencyContacts.id, id));
+  }
+
+  // Report operations
+  async createReport(report: InsertReport): Promise<Report> {
+    const [newReport] = await db.insert(reports).values(report).returning();
+    return newReport;
+  }
+
+  async getReports(status?: string): Promise<(Report & { reporter?: User; reportedUser?: User })[]> {
+    const query = status ? eq(reports.status, status) : undefined;
+    const reportsList = await db
+      .select()
+      .from(reports)
+      .where(query)
+      .orderBy(desc(reports.createdAt));
+
+    return Promise.all(
+      reportsList.map(async (report) => {
+        const [reporter] = await db.select().from(users).where(eq(users.id, report.reporterId));
+        const [reportedUser] = await db.select().from(users).where(eq(users.id, report.reportedUserId));
+        return { ...report, reporter, reportedUser };
+      })
+    );
+  }
+
+  async updateReport(id: string, data: Partial<Report>): Promise<Report | undefined> {
+    const [report] = await db
+      .update(reports)
+      .set(data)
+      .where(eq(reports.id, id))
+      .returning();
+    return report;
+  }
+
+  // User block operations
+  async isBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+    const [block] = await db
+      .select()
+      .from(userBlocks)
+      .where(and(eq(userBlocks.blockerId, blockerId), eq(userBlocks.blockedId, blockedId)));
+    return !!block;
+  }
+
+  async blockUser(block: InsertUserBlock): Promise<UserBlock> {
+    const [newBlock] = await db.insert(userBlocks).values(block).returning();
+    return newBlock;
+  }
+
+  async unblockUser(blockerId: string, blockedId: string): Promise<void> {
+    await db
+      .delete(userBlocks)
+      .where(and(eq(userBlocks.blockerId, blockerId), eq(userBlocks.blockedId, blockedId)));
+  }
+
+  async getBlockedUsers(userId: string): Promise<(UserBlock & { blockedUser?: User })[]> {
+    const blocks = await db
+      .select()
+      .from(userBlocks)
+      .where(eq(userBlocks.blockerId, userId));
+
+    return Promise.all(
+      blocks.map(async (block) => {
+        const [blockedUser] = await db.select().from(users).where(eq(users.id, block.blockedId));
+        return { ...block, blockedUser };
+      })
+    );
   }
 }
 

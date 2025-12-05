@@ -18,6 +18,8 @@ import { z } from "zod";
 export const userRoleEnum = pgEnum('user_role', ['customer', 'provider', 'both']);
 export const bookingStatusEnum = pgEnum('booking_status', ['pending', 'confirmed', 'completed', 'cancelled']);
 export const verificationStatusEnum = pgEnum('verification_status', ['pending', 'verified', 'rejected']);
+export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'processing', 'succeeded', 'failed', 'refunded']);
+export const transactionTypeEnum = pgEnum('transaction_type', ['payment', 'payout', 'refund', 'platform_fee']);
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -46,6 +48,9 @@ export const users = pgTable("users", {
   phone: varchar("phone"),
   isVerified: boolean("is_verified").default(false),
   verificationStatus: verificationStatusEnum("verification_status").default('pending'),
+  stripeCustomerId: varchar("stripe_customer_id"),
+  stripeAccountId: varchar("stripe_account_id"),
+  stripeAccountStatus: varchar("stripe_account_status"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -166,6 +171,115 @@ export const portfolioImages = pgTable("portfolio_images", {
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("idx_portfolio_provider").on(table.providerId),
+]);
+
+// Payments for bookings
+export const payments = pgTable("payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  bookingId: varchar("booking_id").notNull().references(() => bookings.id, { onDelete: 'cascade' }),
+  customerId: varchar("customer_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  providerId: varchar("provider_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
+  providerAmount: decimal("provider_amount", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency").default('usd'),
+  status: paymentStatusEnum("status").default('pending'),
+  stripePaymentIntentId: varchar("stripe_payment_intent_id"),
+  stripeTransferId: varchar("stripe_transfer_id"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_payments_booking").on(table.bookingId),
+  index("idx_payments_customer").on(table.customerId),
+  index("idx_payments_provider").on(table.providerId),
+]);
+
+// Transaction history for earnings/payouts
+export const transactions = pgTable("transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  paymentId: varchar("payment_id").references(() => payments.id),
+  type: transactionTypeEnum("type").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency").default('usd'),
+  description: text("description"),
+  stripeTransactionId: varchar("stripe_transaction_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_transactions_user").on(table.userId),
+  index("idx_transactions_payment").on(table.paymentId),
+]);
+
+// Notifications for real-time updates
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: varchar("type").notNull(),
+  title: varchar("title").notNull(),
+  message: text("message").notNull(),
+  data: jsonb("data"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_notifications_user").on(table.userId),
+]);
+
+// Verification documents for advanced identity verification
+export const verificationDocuments = pgTable("verification_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  documentType: varchar("document_type").notNull(),
+  documentUrl: varchar("document_url").notNull(),
+  status: verificationStatusEnum("status").default('pending'),
+  reviewNotes: text("review_notes"),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_verification_docs_user").on(table.userId),
+]);
+
+// Emergency contacts for safety
+export const emergencyContacts = pgTable("emergency_contacts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  phone: varchar("phone").notNull(),
+  relationship: varchar("relationship"),
+  isPrimary: boolean("is_primary").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_emergency_contacts_user").on(table.userId),
+]);
+
+// Reports for safety/abuse reporting
+export const reports = pgTable("reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reporterId: varchar("reporter_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  reportedUserId: varchar("reported_user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  bookingId: varchar("booking_id").references(() => bookings.id),
+  reason: varchar("reason").notNull(),
+  description: text("description"),
+  status: varchar("status").default('pending'),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  resolution: text("resolution"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_reports_reporter").on(table.reporterId),
+  index("idx_reports_reported").on(table.reportedUserId),
+]);
+
+// User blocks
+export const userBlocks = pgTable("user_blocks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  blockerId: varchar("blocker_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  blockedId: varchar("blocked_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_user_blocks_blocker").on(table.blockerId),
+  index("idx_user_blocks_blocked").on(table.blockedId),
 ]);
 
 // Relations
@@ -289,6 +403,13 @@ export const insertFavoriteSchema = createInsertSchema(favorites).omit({ id: tru
 export const insertPortfolioImageSchema = createInsertSchema(portfolioImages).omit({ id: true, createdAt: true });
 export const insertAvailabilitySchema = createInsertSchema(availability).omit({ id: true });
 export const insertServiceCategorySchema = createInsertSchema(serviceCategories).omit({ id: true, createdAt: true });
+export const insertPaymentSchema = createInsertSchema(payments).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertTransactionSchema = createInsertSchema(transactions).omit({ id: true, createdAt: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true, isRead: true });
+export const insertVerificationDocumentSchema = createInsertSchema(verificationDocuments).omit({ id: true, createdAt: true });
+export const insertEmergencyContactSchema = createInsertSchema(emergencyContacts).omit({ id: true, createdAt: true });
+export const insertReportSchema = createInsertSchema(reports).omit({ id: true, createdAt: true });
+export const insertUserBlockSchema = createInsertSchema(userBlocks).omit({ id: true, createdAt: true });
 
 // Types
 export type UpsertUser = typeof users.$inferInsert;
@@ -321,3 +442,24 @@ export type InsertPortfolioImage = z.infer<typeof insertPortfolioImageSchema>;
 
 export type Availability = typeof availability.$inferSelect;
 export type InsertAvailability = z.infer<typeof insertAvailabilitySchema>;
+
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type Transaction = typeof transactions.$inferSelect;
+export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+
+export type VerificationDocument = typeof verificationDocuments.$inferSelect;
+export type InsertVerificationDocument = z.infer<typeof insertVerificationDocumentSchema>;
+
+export type EmergencyContact = typeof emergencyContacts.$inferSelect;
+export type InsertEmergencyContact = z.infer<typeof insertEmergencyContactSchema>;
+
+export type Report = typeof reports.$inferSelect;
+export type InsertReport = z.infer<typeof insertReportSchema>;
+
+export type UserBlock = typeof userBlocks.$inferSelect;
+export type InsertUserBlock = z.infer<typeof insertUserBlockSchema>;
