@@ -248,7 +248,7 @@ export default function Home() {
                   </CardHeader>
                   <CardContent>
                     <Link href="/messages">
-                      <Button variant="link" className="h-auto p-0 text-2xl font-bold">
+                      <Button variant="ghost" className="h-auto p-0 text-2xl font-bold">
                         View All
                       </Button>
                     </Link>
@@ -264,7 +264,7 @@ export default function Home() {
                   </CardHeader>
                   <CardContent>
                     <Link href="/favorites">
-                      <Button variant="link" className="h-auto p-0 text-2xl font-bold">
+                      <Button variant="ghost" className="h-auto p-0 text-2xl font-bold">
                         View All
                       </Button>
                     </Link>
@@ -338,7 +338,7 @@ export default function Home() {
                     <p className="text-muted-foreground">No upcoming bookings</p>
                     {!isProvider && (
                       <Link href="/browse">
-                        <Button variant="link" className="mt-2">
+                        <Button variant="ghost" className="mt-2">
                           Browse Services
                         </Button>
                       </Link>
@@ -431,7 +431,7 @@ export default function Home() {
                           Verified providers get more bookings and higher trust from customers.
                         </p>
                         <Link href="/settings/verification">
-                          <Button variant="link" className="h-auto p-0 mt-2 text-yellow-700 dark:text-yellow-300">
+                          <Button variant="ghost" className="h-auto p-0 mt-2 text-yellow-700 dark:text-yellow-300">
                             Get Verified
                             <ArrowRight className="h-4 w-4 ml-1" />
                           </Button>

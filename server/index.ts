@@ -54,7 +54,10 @@ async function initStripe() {
   }
 }
 
-initStripe().catch(err => console.error('Stripe init error:', err));
+// Initialize Stripe in the background - don't block server startup
+initStripe()
+  .then(() => console.log('Stripe initialization completed'))
+  .catch(err => console.error('Stripe init error (non-fatal):', err));
 
 app.post(
   '/api/stripe/webhook/:uuid',
