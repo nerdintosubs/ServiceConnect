@@ -15,6 +15,8 @@ import Messages from "@/pages/messages";
 import Book from "@/pages/book";
 import Profile from "@/pages/profile";
 import BecomeProvider from "@/pages/become-provider";
+import Services from "@/pages/services";
+import ServiceForm from "@/pages/service-form";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -40,6 +42,9 @@ function Router() {
           <Route path="/messages" component={Messages} />
           <Route path="/profile" component={Profile} />
           <Route path="/settings" component={Profile} />
+          <Route path="/services" component={Services} />
+          <Route path="/services/new">{() => <ServiceForm mode="create" />}</Route>
+          <Route path="/services/:id/edit">{() => <ServiceForm mode="edit" />}</Route>
           <Route path="/become-provider" component={BecomeProvider} />
         </>
       )}
