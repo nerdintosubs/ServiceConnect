@@ -19,7 +19,7 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { href: "/browse", label: "Browse Services", icon: Search },
+    { href: "/browse", label: "Browse", icon: Search },
     { href: "/messages", label: "Messages", icon: MessageSquare },
     { href: "/bookings", label: "Bookings", icon: Calendar },
   ];
@@ -36,11 +36,11 @@ export function Header() {
         <div className="flex h-16 items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-fuchsia-600 shadow-lg shadow-primary/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-amber-600 shadow-lg shadow-rose-500/20">
                 <Sparkles className="h-5 w-5 text-white" />
               </div>
-              <span className="hidden text-xl font-semibold bg-gradient-to-r from-primary to-fuchsia-600 bg-clip-text text-transparent sm:inline-block" data-testid="text-logo">
-                ServiceConnect
+              <span className="hidden text-xl font-semibold bg-gradient-to-r from-rose-500 to-amber-600 bg-clip-text text-transparent sm:inline-block" data-testid="text-logo">
+                MeetMuse
               </span>
             </Link>
 
@@ -72,9 +72,9 @@ export function Header() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="relative h-9 w-9 rounded-full" data-testid="button-user-menu">
-                    <Avatar className="h-9 w-9 ring-2 ring-primary/20">
+                    <Avatar className="h-9 w-9 ring-2 ring-rose-500/20">
                       <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || "User"} className="object-cover" />
-                      <AvatarFallback className="bg-gradient-to-br from-primary/20 to-fuchsia-500/20 text-primary">
+                      <AvatarFallback className="bg-gradient-to-br from-rose-500/20 to-amber-500/20 text-rose-500">
                         {getInitials(user.firstName, user.lastName)}
                       </AvatarFallback>
                     </Avatar>
@@ -82,9 +82,9 @@ export function Header() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end">
                   <div className="flex items-center gap-2 p-2">
-                    <Avatar className="h-10 w-10 ring-2 ring-primary/20">
+                    <Avatar className="h-10 w-10 ring-2 ring-rose-500/20">
                       <AvatarImage src={user.profileImageUrl || undefined} className="object-cover" />
-                      <AvatarFallback className="bg-gradient-to-br from-primary/20 to-fuchsia-500/20 text-primary">
+                      <AvatarFallback className="bg-gradient-to-br from-rose-500/20 to-amber-500/20 text-rose-500">
                         {getInitials(user.firstName, user.lastName)}
                       </AvatarFallback>
                     </Avatar>
@@ -131,8 +131,8 @@ export function Header() {
                   </Button>
                 </a>
                 <a href="/api/login">
-                  <Button size="sm" className="bg-gradient-to-r from-primary to-fuchsia-600 border-0" data-testid="button-get-started">
-                    Get Started
+                  <Button size="sm" className="bg-gradient-to-r from-rose-500 to-amber-600 border-0" data-testid="button-get-started">
+                    Join Now
                   </Button>
                 </a>
               </div>

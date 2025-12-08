@@ -1,17 +1,17 @@
-# ServiceConnect Bangalore - Secure Marketplace Platform
+# MeetMuse BLR - Exclusive Companion Platform
 
 ## Overview
-ServiceConnect Bangalore is a secure marketplace platform targeting Bangalore that empowers women service providers to connect with customers for personalized services like private meetings and photoshoots. The platform emphasizes safety through user verification, transparency in pricing and availability, and fair compensation.
+MeetMuse BLR is an exclusive companion platform for Bangalore, connecting verified companions with discerning clients for 1-on-1 meet experiences. The platform emphasizes discretion, safety through verification, transparent pricing with hourly rates, and genuine connections.
 
 ## Target Market
-**Bangalore only** - Both providers and customers are based in Bangalore, India.
+**Bangalore only** - Both companions and clients are based in Bangalore, India.
 
 ## Tech Stack
 - **Frontend**: React with Vite, TailwindCSS, Shadcn/UI components
 - **Backend**: Express.js with TypeScript
 - **Database**: PostgreSQL with Drizzle ORM
 - **Authentication**: Replit Auth (OpenID Connect)
-- **Payments**: Offline/Direct (no online payment processing)
+- **Payments**: Direct/Offline (client pays companion directly)
 - **Routing**: Wouter (frontend), Express (backend)
 - **State Management**: TanStack Query
 
@@ -35,50 +35,49 @@ ServiceConnect Bangalore is a secure marketplace platform targeting Bangalore th
 
 ## Key Features
 1. **User Authentication**: Secure login with Replit Auth
-2. **Dual User Types**: Service providers and customers with distinct interfaces
-3. **Service Listings**: Providers can list and manage their services
-4. **Booking System**: Complete booking flow with scheduling
-5. **Messaging**: In-app messaging between users
-6. **Reviews & Ratings**: Trust system with reviews
-7. **Favorites**: Customers can save favorite providers
-8. **Dashboard**: Stats and quick actions for both user types
-9. **Dark Mode**: Full theme support
-10. **Location Focus**: Bangalore-targeted platform
+2. **Dual User Types**: Companions (providers) and clients (customers)
+3. **Meet Types**: Coffee Date, Dinner Companion, Private Meet, Event Partner, Extended Escape
+4. **Hourly Booking**: Services priced by the hour with flexible durations
+5. **Chat First**: Messaging before booking for comfort and expectations
+6. **Verified Profiles**: Companion verification for trust
+7. **Reviews & Ratings**: Build reputation through client feedback
+8. **Favorites**: Clients can save favorite companions
+9. **Dark Mode**: Premium noir aesthetic with rose-gold accents
+10. **Location Focus**: Bangalore-exclusive platform
 
 ## Database Tables
-- `users`: User accounts (customers and providers)
+- `users`: User accounts (companions and clients)
 - `sessions`: Auth session storage
-- `services`: Services offered by providers
-- `service_categories`: Service categorization
-- `bookings`: Booking records
-- `reviews`: Customer reviews
+- `services`: Meet offerings with hourly rates
+- `service_categories`: Meet types (Coffee, Dinner, Private, Event, Extended)
+- `bookings`: Booking records with location and duration
+- `reviews`: Client reviews
 - `conversations`: Message threads
 - `messages`: Individual messages
-- `favorites`: Saved providers
-- `portfolio_images`: Provider portfolio
-- `availability`: Provider availability slots
-- `payments`: Payment records for bookings
+- `favorites`: Saved companions
+- `portfolio_images`: Companion portfolio
+- `availability`: Companion availability slots
+- `payments`: Payment records
 - `transactions`: Transaction history
 - `notifications`: User notifications
 
 ## API Routes
 - `GET/POST /api/auth/*`: Authentication endpoints
 - `GET/PATCH /api/profile`: User profile management
-- `GET /api/providers`: Browse providers with filters
+- `GET /api/providers`: Browse companions with filters
 - `GET/POST/PATCH/DELETE /api/services`: Service CRUD
 - `GET/POST/PATCH /api/bookings`: Booking management
 - `GET/POST /api/reviews`: Review system
 - `GET/POST /api/conversations`: Messaging
-- `GET/POST/DELETE /api/favorites`: Favorite providers
+- `GET/POST/DELETE /api/favorites`: Favorite companions
 - `GET /api/dashboard/stats`: Dashboard statistics
-- `GET /api/payments/:bookingId`: Payment records
 
 ## Design System
-- Primary font: Inter
-- Primary color: Blue (#007bff based)
-- Trust-focused visual hierarchy
-- Responsive layout with mobile support
-- Dark mode support
+- **Theme**: Noir luxe with rose-gold/amber accents
+- **Primary font**: Inter (body), Playfair Display (headlines)
+- **Colors**: Dark backgrounds, rose/amber gradients
+- **Mood**: Sophisticated, discreet, premium
+- Dark mode is the primary (and only) theme
 
 ## Development
 - Run `npm run dev` to start the development server
@@ -86,13 +85,20 @@ ServiceConnect Bangalore is a secure marketplace platform targeting Bangalore th
 - The app runs on port 5000
 
 ## Payment Model
-Payments are handled offline/directly between providers and customers. The platform takes a 10% fee concept but does not process online payments.
+Payments are handled directly between companions and clients (offline/direct).
+Platform takes a 10% fee concept but does not process online payments.
+
+## Meet Types & Pricing
+- Coffee Date: Starting ₹2,499 (90 min)
+- Dinner Companion: Starting ₹4,999 (3 hrs)
+- Private Meet: ₹3,999 - ₹11,999 (1-4 hrs)
+- Event Partner: ₹7,999 (5 hrs)
+- Extended Escape: ₹14,999 - ₹24,999 (6-12 hrs)
 
 ## Recent Changes (December 2024)
-- Initial project setup with full MVP implementation
-- Replit Auth integration
-- Complete frontend with landing, browse, booking, messaging pages
-- Backend API with all core CRUD operations
-- PostgreSQL database with Drizzle ORM
-- Removed Stripe integration - payments now handled offline
-- Focused platform on Bangalore market only
+- Rebranded from ServiceConnect to MeetMuse BLR
+- Pivoted from spa/massage to companion/meet platform
+- Updated design to noir luxe aesthetic
+- Created meet-focused service categories
+- Updated landing page, become-provider, header, footer
+- Sample companion "Velvet Muse" with full service catalog

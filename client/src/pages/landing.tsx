@@ -4,77 +4,78 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import heroImage from "@assets/generated_images/diverse_women_professionals_lifestyle.png";
 import {
   Shield,
-  Users,
-  DollarSign,
+  Clock,
+  MessageCircle,
   Star,
   CheckCircle,
-  Camera,
+  Coffee,
+  Wine,
   Calendar,
-  Palette,
-  Sparkles,
-  Heart,
+  Plane,
+  Lock,
   ArrowRight,
   Quote,
-  Crown,
+  Sparkles,
+  MapPin,
 } from "lucide-react";
 
-const categories = [
-  { name: "Photography", icon: Camera, description: "Professional photo sessions" },
-  { name: "Private Meetings", icon: Calendar, description: "One-on-one consultations" },
-  { name: "Creative Services", icon: Palette, description: "Design and art services" },
-  { name: "Wellness", icon: Sparkles, description: "Health and wellness sessions" },
+const meetTypes = [
+  { name: "Coffee Date", icon: Coffee, description: "Casual daytime connection", duration: "1-2 hrs" },
+  { name: "Dinner Companion", icon: Wine, description: "Elegant evening company", duration: "2-3 hrs" },
+  { name: "Private Meet", icon: Lock, description: "Discreet personal time", duration: "1-4 hrs" },
+  { name: "Event Partner", icon: Calendar, description: "Social event companion", duration: "3-5 hrs" },
+  { name: "Extended Escape", icon: Plane, description: "Half-day or full-day", duration: "4-12 hrs" },
 ];
 
 const features = [
   {
     icon: Shield,
-    title: "Safe & Secure",
-    description: "Verified users, secure payments, and privacy-first design to ensure your safety.",
+    title: "Verified & Discreet",
+    description: "All companions are verified. Your privacy is our priority with end-to-end discretion.",
   },
   {
-    icon: Users,
-    title: "Community Driven",
-    description: "Reviews, ratings, and transparent profiles build trust and foster connections.",
+    icon: MessageCircle,
+    title: "Chat First",
+    description: "Connect through conversation before booking. Build comfort and set expectations.",
   },
   {
-    icon: DollarSign,
-    title: "Fair Compensation",
-    description: "Set your own prices with transparent fees. You keep what you earn.",
+    icon: Clock,
+    title: "Flexible Scheduling",
+    description: "Book by the hour. Morning coffee to late-night dinner - your schedule, your choice.",
   },
 ];
 
 const howItWorks = [
   {
     step: 1,
-    title: "Create Your Profile",
-    description: "Sign up and showcase your services, portfolio, and availability.",
+    title: "Browse Companions",
+    description: "Explore verified profiles with photos, services, and hourly rates.",
   },
   {
     step: 2,
-    title: "Connect with Customers",
-    description: "Receive booking requests and communicate through our secure platform.",
+    title: "Start a Conversation",
+    description: "Message your chosen companion. Discuss preferences and availability.",
   },
   {
     step: 3,
-    title: "Deliver & Earn",
-    description: "Provide your services and receive payment directly to your account.",
+    title: "Book Your Meet",
+    description: "Confirm time, location, and duration. Meet in person and enjoy.",
   },
 ];
 
 const testimonials = [
   {
-    quote: "ServiceConnect has transformed how I run my photography business. The platform is intuitive and my bookings have increased significantly.",
-    author: "Sarah M.",
-    role: "Portrait Photographer",
+    quote: "Finally, a platform that prioritizes discretion and quality. The verification process gives me confidence.",
+    author: "A. K.",
+    role: "Regular Client",
     rating: 5,
   },
   {
-    quote: "I feel safe and empowered. The verification system gives me peace of mind when meeting new clients.",
-    author: "Emma L.",
-    role: "Wellness Coach",
+    quote: "I set my own schedule and rates. The chat-first approach means I only meet clients I'm comfortable with.",
+    author: "Priya S.",
+    role: "Verified Companion",
     rating: 5,
   },
 ];
@@ -85,66 +86,60 @@ export default function Landing() {
       <Header />
 
       <main className="flex-1">
-        <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden">
-          <div className="absolute inset-0">
-            <img
-              src={heroImage}
-              alt="Empowered women professionals"
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-br from-rose-950/90 via-purple-950/80 to-slate-950/95" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-          </div>
+        <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-purple-950/90 to-rose-950/80" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-rose-500/10 via-transparent to-transparent" />
+          <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background to-transparent" />
 
           <div className="container relative z-10 mx-auto px-4 py-24 text-center">
-            <Badge variant="secondary" className="mb-8 gap-2 bg-white/10 text-rose-100 backdrop-blur-md border-rose-300/20 px-4 py-2">
-              <Crown className="h-4 w-4 text-rose-300" />
-              <span className="uppercase tracking-wider text-xs font-medium">Bangalore's Premier Service Platform</span>
+            <Badge variant="secondary" className="mb-8 gap-2 bg-white/10 text-amber-200 backdrop-blur-md border-amber-500/20 px-4 py-2">
+              <Sparkles className="h-4 w-4 text-amber-400" />
+              <span className="uppercase tracking-wider text-xs font-medium">Bangalore's Exclusive Companion Platform</span>
             </Badge>
 
             <h1 className="mx-auto max-w-5xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl" data-testid="text-hero-title">
-              <span className="font-serif italic">Elevate</span> Your Craft.
+              <span className="font-serif italic">Exclusive</span> Connections.
               <br />
-              <span className="text-rose-200">Own Your Success.</span>
+              <span className="text-rose-300">Discreet Encounters.</span>
             </h1>
 
-            <p className="mx-auto mt-8 max-w-2xl text-lg text-rose-100/90 sm:text-xl leading-relaxed" data-testid="text-hero-subtitle">
-              Bangalore's trusted marketplace where talented women connect with clients seeking personalized services. 
-              Safety, transparency, and empowerment at every step.
+            <p className="mx-auto mt-8 max-w-2xl text-lg text-rose-100/80 sm:text-xl leading-relaxed" data-testid="text-hero-subtitle">
+              Where quality meets discretion. Connect with verified companions for 
+              genuine 1-on-1 experiences in Bangalore.
             </p>
 
             <div className="mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <a href="/api/login">
-                <Button size="lg" className="gap-2 bg-gradient-to-r from-rose-500 to-fuchsia-600 border-0 text-white shadow-lg shadow-rose-500/25 px-8" data-testid="button-hero-get-started">
-                  Start Your Journey
+              <Link href="/browse">
+                <Button size="lg" className="gap-2 bg-gradient-to-r from-rose-500 to-amber-600 border-0 text-white shadow-lg shadow-rose-500/25 px-8" data-testid="button-hero-browse">
+                  Browse Companions
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-              </a>
-              <Link href="/browse">
-                <Button size="lg" variant="outline" className="gap-2 border-rose-200/30 bg-white/5 text-white backdrop-blur-md" data-testid="button-hero-browse">
-                  Discover Providers
+              </Link>
+              <Link href="/become-provider">
+                <Button size="lg" variant="outline" className="gap-2 border-rose-200/30 bg-white/5 text-white backdrop-blur-md" data-testid="button-hero-become-companion">
+                  Become a Companion
                 </Button>
               </Link>
             </div>
 
-            <div className="mt-16 flex flex-wrap items-center justify-center gap-8 text-rose-100/80">
+            <div className="mt-16 flex flex-wrap items-center justify-center gap-8 text-rose-100/70">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20">
                   <CheckCircle className="h-4 w-4 text-emerald-400" />
                 </div>
-                <span className="text-sm font-medium">Verified Providers</span>
+                <span className="text-sm font-medium">Verified Companions</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-500/20">
-                  <Shield className="h-4 w-4 text-purple-300" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/20">
+                  <Lock className="h-4 w-4 text-amber-300" />
                 </div>
-                <span className="text-sm font-medium">Secure Platform</span>
+                <span className="text-sm font-medium">100% Discreet</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500/20">
-                  <Heart className="h-4 w-4 text-rose-300" />
+                  <MapPin className="h-4 w-4 text-rose-300" />
                 </div>
-                <span className="text-sm font-medium">Trusted Community</span>
+                <span className="text-sm font-medium">Bangalore Only</span>
               </div>
             </div>
           </div>
@@ -154,12 +149,12 @@ export default function Landing() {
           <div className="absolute inset-0 bg-gradient-to-b from-rose-500/5 via-transparent to-transparent" />
           <div className="container relative mx-auto px-4">
             <div className="mx-auto max-w-2xl text-center">
-              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">Why Choose Us</Badge>
+              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">Why MeetMuse</Badge>
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl" data-testid="text-features-title">
-                Built for <span className="font-serif italic text-primary">Ambitious</span> Women
+                Where <span className="font-serif italic text-primary">Quality</span> Meets Discretion
               </h2>
               <p className="mt-6 text-lg text-muted-foreground leading-relaxed">
-                Safety, transparency, and empowerment are woven into every feature we build.
+                A curated experience built on trust, privacy, and genuine connection.
               </p>
             </div>
 
@@ -167,7 +162,7 @@ export default function Landing() {
               {features.map((feature, index) => (
                 <Card key={index} className="text-center hover-elevate border-primary/10 bg-gradient-to-b from-card to-card/50" data-testid={`card-feature-${index}`}>
                   <CardContent className="pt-10 pb-8 px-8">
-                    <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
+                    <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-amber-500/10 border border-primary/20">
                       <feature.icon className="h-8 w-8 text-primary" />
                     </div>
                     <h3 className="text-xl font-semibold">{feature.title}</h3>
@@ -183,19 +178,19 @@ export default function Landing() {
           <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-purple-500/5 to-background" />
           <div className="container relative mx-auto px-4">
             <div className="mx-auto max-w-2xl text-center">
-              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">Simple Process</Badge>
+              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">How It Works</Badge>
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl" data-testid="text-how-it-works-title">
-                Your Path to <span className="font-serif italic text-primary">Success</span>
+                Simple. <span className="font-serif italic text-primary">Discreet.</span> Memorable.
               </h2>
               <p className="mt-6 text-lg text-muted-foreground">
-                Getting started is simple. Join Bangalore's thriving provider community today.
+                Three steps to your next exclusive encounter.
               </p>
             </div>
 
             <div className="mt-20 grid gap-8 md:grid-cols-3">
               {howItWorks.map((step, index) => (
                 <div key={index} className="relative text-center" data-testid={`step-${step.step}`}>
-                  <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-fuchsia-600 text-xl font-bold text-white shadow-lg shadow-primary/30">
+                  <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-amber-600 text-xl font-bold text-white shadow-lg shadow-rose-500/30">
                     {step.step}
                   </div>
                   {index < howItWorks.length - 1 && (
@@ -212,25 +207,26 @@ export default function Landing() {
         <section className="py-24 bg-card">
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-2xl text-center">
-              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">Categories</Badge>
+              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">Meet Types</Badge>
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl" data-testid="text-categories-title">
-                Explore <span className="font-serif italic text-primary">Your</span> Services
+                Choose <span className="font-serif italic text-primary">Your</span> Experience
               </h2>
               <p className="mt-6 text-lg text-muted-foreground">
-                Find the perfect service provider for your needs.
+                From casual coffee to extended escapes - find what suits you.
               </p>
             </div>
 
-            <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {categories.map((category, index) => (
-                <Link href={`/browse?category=${category.name.toLowerCase()}`} key={index}>
-                  <Card className="group cursor-pointer hover-elevate border-primary/10 overflow-visible" data-testid={`card-category-${index}`}>
-                    <CardContent className="flex flex-col items-center p-8 text-center">
-                      <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-transparent border border-primary/20 group-hover:from-primary/30 transition-all duration-300">
-                        <category.icon className="h-10 w-10 text-primary" />
+            <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+              {meetTypes.map((type, index) => (
+                <Link href={`/browse?type=${type.name.toLowerCase().replace(' ', '-')}`} key={index}>
+                  <Card className="group cursor-pointer hover-elevate border-primary/10 overflow-visible h-full" data-testid={`card-meet-type-${index}`}>
+                    <CardContent className="flex flex-col items-center p-6 text-center">
+                      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 via-amber-500/10 to-transparent border border-primary/20 group-hover:from-rose-500/30 transition-all duration-300">
+                        <type.icon className="h-8 w-8 text-primary" />
                       </div>
-                      <h3 className="text-lg font-semibold">{category.name}</h3>
-                      <p className="mt-2 text-sm text-muted-foreground">{category.description}</p>
+                      <h3 className="text-base font-semibold">{type.name}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">{type.description}</p>
+                      <Badge variant="secondary" className="mt-3 text-xs">{type.duration}</Badge>
                     </CardContent>
                   </Card>
                 </Link>
@@ -243,12 +239,12 @@ export default function Landing() {
           <div className="absolute inset-0 bg-gradient-to-t from-primary/5 via-transparent to-transparent" />
           <div className="container relative mx-auto px-4">
             <div className="mx-auto max-w-2xl text-center">
-              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">Testimonials</Badge>
+              <Badge variant="secondary" className="mb-4 uppercase tracking-wider text-xs">What They Say</Badge>
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl" data-testid="text-testimonials-title">
-                Voices of <span className="font-serif italic text-primary">Empowerment</span>
+                Trusted by <span className="font-serif italic text-primary">Many</span>
               </h2>
               <p className="mt-6 text-lg text-muted-foreground">
-                Join thousands of satisfied service providers and customers.
+                Real experiences from our discreet community.
               </p>
             </div>
 
@@ -264,7 +260,7 @@ export default function Landing() {
                     </div>
                     <p className="text-lg italic text-muted-foreground leading-relaxed">"{testimonial.quote}"</p>
                     <div className="mt-8 flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-full bg-gradient-to-br from-primary to-fuchsia-600" />
+                      <div className="h-12 w-12 rounded-full bg-gradient-to-br from-rose-500 to-amber-600" />
                       <div>
                         <p className="font-semibold">{testimonial.author}</p>
                         <p className="text-sm text-muted-foreground">{testimonial.role}</p>
@@ -278,28 +274,28 @@ export default function Landing() {
         </section>
 
         <section className="py-24 relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-rose-900 via-purple-900 to-slate-900" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-500/20 via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-purple-950 to-rose-950" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-500/20 via-transparent to-transparent" />
           <div className="container relative mx-auto px-4 text-center">
-            <Badge variant="secondary" className="mb-6 bg-white/10 text-rose-100 border-rose-300/20 uppercase tracking-wider text-xs">
-              Join Today
+            <Badge variant="secondary" className="mb-6 bg-white/10 text-amber-200 border-amber-500/20 uppercase tracking-wider text-xs">
+              Join MeetMuse
             </Badge>
             <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl" data-testid="text-cta-title">
-              Ready to <span className="font-serif italic text-rose-200">Transform</span> Your Career?
+              Ready for <span className="font-serif italic text-rose-300">Exclusive</span> Encounters?
             </h2>
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-rose-100/80 leading-relaxed">
-              Join Bangalore's community of empowered women who are building thriving businesses on their own terms.
+            <p className="mx-auto mt-6 max-w-2xl text-lg text-rose-100/70 leading-relaxed">
+              Join Bangalore's most discreet companion platform. Whether you're seeking connection or offering companionship.
             </p>
             <div className="mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row">
-              <Link href="/become-provider">
-                <Button size="lg" className="gap-2 bg-white text-rose-900 px-8" data-testid="button-cta-provider">
-                  Become a Provider
+              <Link href="/browse">
+                <Button size="lg" className="gap-2 bg-white text-slate-900 px-8" data-testid="button-cta-browse">
+                  Find a Companion
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/browse">
-                <Button size="lg" variant="outline" className="gap-2 border-rose-200/30 bg-white/5 text-white backdrop-blur-md" data-testid="button-cta-browse">
-                  Browse Services
+              <Link href="/become-provider">
+                <Button size="lg" variant="outline" className="gap-2 border-rose-200/30 bg-white/5 text-white backdrop-blur-md" data-testid="button-cta-provider">
+                  Become a Companion
                 </Button>
               </Link>
             </div>
