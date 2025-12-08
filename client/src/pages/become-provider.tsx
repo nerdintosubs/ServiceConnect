@@ -64,18 +64,18 @@ const steps = [
   },
   {
     step: 2,
-    title: "Set Up Payments",
-    description: "Connect your bank account through Stripe to receive secure, direct payments."
-  },
-  {
-    step: 3,
     title: "List Your Services",
     description: "Add your services with descriptions, pricing, and availability."
   },
   {
+    step: 3,
+    title: "Connect with Clients",
+    description: "Receive bookings from verified customers across Bangalore."
+  },
+  {
     step: 4,
     title: "Start Earning",
-    description: "Accept bookings from verified customers and build your business."
+    description: "Accept bookings, deliver great service, and build your business."
   }
 ];
 
@@ -155,7 +155,7 @@ export default function BecomeProvider() {
             </h1>
             
             <p className="mx-auto mt-8 max-w-2xl text-lg text-rose-100/90 leading-relaxed" data-testid="text-hero-description">
-              Join our exclusive community of empowered service providers. 
+              Join Bangalore's exclusive community of empowered service providers. 
               Set your own schedule, your own prices, and connect with clients who truly value your expertise.
             </p>
             
@@ -289,8 +289,8 @@ export default function BecomeProvider() {
                   <ul className="space-y-4">
                     {[
                       "No monthly fees or hidden charges",
-                      "Secure payment processing via Stripe",
-                      "Weekly automatic payouts",
+                      "Secure payment handling",
+                      "Direct payments from clients",
                       "Clear earnings dashboard"
                     ].map((item, index) => (
                       <li key={index} className="flex items-center gap-4">

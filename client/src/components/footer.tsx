@@ -18,7 +18,7 @@ export function Footer() {
               </span>
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Empowering women service providers with a secure, transparent marketplace for personalized services.
+              Bangalore's secure marketplace empowering women service providers with transparent, personalized services.
             </p>
           </div>
 

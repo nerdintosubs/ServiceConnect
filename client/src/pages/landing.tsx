@@ -99,7 +99,7 @@ export default function Landing() {
           <div className="container relative z-10 mx-auto px-4 py-24 text-center">
             <Badge variant="secondary" className="mb-8 gap-2 bg-white/10 text-rose-100 backdrop-blur-md border-rose-300/20 px-4 py-2">
               <Crown className="h-4 w-4 text-rose-300" />
-              <span className="uppercase tracking-wider text-xs font-medium">Empowering Women Service Providers</span>
+              <span className="uppercase tracking-wider text-xs font-medium">Bangalore's Premier Service Platform</span>
             </Badge>
 
             <h1 className="mx-auto max-w-5xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl" data-testid="text-hero-title">
@@ -109,7 +109,7 @@ export default function Landing() {
             </h1>
 
             <p className="mx-auto mt-8 max-w-2xl text-lg text-rose-100/90 sm:text-xl leading-relaxed" data-testid="text-hero-subtitle">
-              A premium marketplace where talented women connect with clients seeking personalized services. 
+              Bangalore's trusted marketplace where talented women connect with clients seeking personalized services. 
               Safety, transparency, and empowerment at every step.
             </p>
 
@@ -188,7 +188,7 @@ export default function Landing() {
                 Your Path to <span className="font-serif italic text-primary">Success</span>
               </h2>
               <p className="mt-6 text-lg text-muted-foreground">
-                Getting started is simple. Join thousands of thriving providers today.
+                Getting started is simple. Join Bangalore's thriving provider community today.
               </p>
             </div>
 
@@ -288,7 +288,7 @@ export default function Landing() {
               Ready to <span className="font-serif italic text-rose-200">Transform</span> Your Career?
             </h2>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-rose-100/80 leading-relaxed">
-              Join our community of empowered women who are building thriving businesses on their own terms.
+              Join Bangalore's community of empowered women who are building thriving businesses on their own terms.
             </p>
             <div className="mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link href="/become-provider">
