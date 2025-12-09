@@ -23,7 +23,13 @@ import {
   Eye,
   Users,
   CheckCircle,
-  ChevronDown
+  ChevronDown,
+  Coffee,
+  UtensilsCrossed,
+  Home as HomeIcon,
+  Ticket,
+  Plane,
+  LucideIcon
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -99,7 +105,7 @@ export function HowItWorks() {
 
             <div className="text-center mt-16">
               <Link href="/browse">
-                <Button size="lg" className="bg-gradient-to-r from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700" data-testid="button-get-started">
+                <Button size="lg" className="bg-gradient-to-r from-rose-500 to-amber-600" data-testid="button-get-started">
                   Get Started Now
                 </Button>
               </Link>
@@ -113,10 +119,17 @@ export function HowItWorks() {
 }
 
 export function Pricing() {
-  const tiers = [
+  const tiers: {
+    category: string;
+    icon: LucideIcon;
+    startingPrice: string;
+    duration: string;
+    description: string;
+    features: string[];
+  }[] = [
     {
       category: "Coffee Date",
-      icon: "☕",
+      icon: Coffee,
       startingPrice: "2,499",
       duration: "90 min",
       description: "Perfect for first meetings and casual conversations",
@@ -124,7 +137,7 @@ export function Pricing() {
     },
     {
       category: "Dinner Companion",
-      icon: "🍽️",
+      icon: UtensilsCrossed,
       startingPrice: "4,999",
       duration: "3 hrs",
       description: "Elegant dining experience with charming company",
@@ -132,7 +145,7 @@ export function Pricing() {
     },
     {
       category: "Private Meet",
-      icon: "🏠",
+      icon: HomeIcon,
       startingPrice: "3,999",
       duration: "1-4 hrs",
       description: "Discreet, intimate encounters in private settings",
@@ -140,7 +153,7 @@ export function Pricing() {
     },
     {
       category: "Event Partner",
-      icon: "🎭",
+      icon: Ticket,
       startingPrice: "7,999",
       duration: "5 hrs",
       description: "Sophisticated companion for special occasions",
@@ -148,7 +161,7 @@ export function Pricing() {
     },
     {
       category: "Extended Escape",
-      icon: "✈️",
+      icon: Plane,
       startingPrice: "14,999",
       duration: "6-12 hrs",
       description: "Extended companionship for memorable experiences",
@@ -172,33 +185,38 @@ export function Pricing() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto">
-              {tiers.map((tier, index) => (
-                <Card key={index} className="relative overflow-hidden" data-testid={`pricing-card-${index}`}>
-                  <CardHeader>
-                    <div className="text-3xl mb-2">{tier.icon}</div>
-                    <CardTitle className="text-xl">{tier.category}</CardTitle>
-                    <p className="text-sm text-muted-foreground">{tier.description}</p>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="mb-4">
-                      <span className="text-3xl font-bold">₹{tier.startingPrice}</span>
-                      <span className="text-muted-foreground"> / starting</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-                      <Clock className="w-4 h-4" />
-                      <span>{tier.duration}</span>
-                    </div>
-                    <ul className="space-y-2">
-                      {tier.features.map((feature, idx) => (
-                        <li key={idx} className="flex items-center gap-2 text-sm">
-                          <CheckCircle className="w-4 h-4 text-rose-500" />
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-              ))}
+              {tiers.map((tier, index) => {
+                const IconComponent = tier.icon;
+                return (
+                  <Card key={index} className="relative overflow-visible" data-testid={`pricing-card-${index}`}>
+                    <CardHeader>
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-amber-600 flex items-center justify-center mb-2">
+                        <IconComponent className="w-6 h-6 text-white" />
+                      </div>
+                      <CardTitle className="text-xl">{tier.category}</CardTitle>
+                      <p className="text-sm text-muted-foreground">{tier.description}</p>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="mb-4">
+                        <span className="text-3xl font-bold">₹{tier.startingPrice}</span>
+                        <span className="text-muted-foreground"> / starting</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+                        <Clock className="w-4 h-4" />
+                        <span>{tier.duration}</span>
+                      </div>
+                      <ul className="space-y-2">
+                        {tier.features.map((feature, idx) => (
+                          <li key={idx} className="flex items-center gap-2 text-sm">
+                            <CheckCircle className="w-4 h-4 text-rose-500" />
+                            {feature}
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
 
             <div className="mt-12 max-w-2xl mx-auto">
