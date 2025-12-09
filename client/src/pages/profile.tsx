@@ -52,7 +52,7 @@ const profileSchema = z.object({
   location: z.string().optional(),
   headline: z.string().max(100, "Headline must be less than 100 characters").optional(),
   bio: z.string().max(1000, "Bio must be less than 1000 characters").optional(),
-  role: z.enum(["customer", "provider", "both"]),
+  role: z.enum(["customer", "provider", "both"]).optional(),
 });
 
 type ProfileFormData = z.infer<typeof profileSchema>;
@@ -86,7 +86,7 @@ export default function Profile() {
         location: user.location || "",
         headline: user.headline || "",
         bio: user.bio || "",
-        role: user.role || "customer",
+        role: (user.role === "admin" ? undefined : user.role) || "customer",
       });
     }
   }, [user, form]);
