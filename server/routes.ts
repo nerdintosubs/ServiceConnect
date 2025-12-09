@@ -2,6 +2,7 @@ import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { isAdmin, getClientIp } from "./adminAuth";
 import { 
   insertBookingSchema, 
   insertReviewSchema, 
@@ -10,6 +11,7 @@ import {
   insertEmergencyContactSchema,
   insertReportSchema,
   insertVerificationDocumentSchema,
+  insertCompanionApplicationSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
@@ -669,6 +671,306 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     } catch (error) {
       console.error("Error fetching payment:", error);
       res.status(500).json({ message: "Failed to fetch payment" });
+    }
+  });
+
+  // ============================================
+  // ADMIN ROUTES
+  // ============================================
+
+  // Admin stats dashboard
+  app.get("/api/admin/stats", isAdmin, async (req: any, res) => {
+    try {
+      const stats = await storage.getAdminStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching stats:", error);
+      res.status(500).json({ message: "Failed to fetch admin stats" });
+    }
+  });
+
+  // Companion applications list
+  app.get("/api/admin/applications", isAdmin, async (req: any, res) => {
+    try {
+      const { status } = req.query;
+      const applications = await storage.getCompanionApplications(status as string);
+      res.json(applications);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching applications:", error);
+      res.status(500).json({ message: "Failed to fetch applications" });
+    }
+  });
+
+  // Get single application
+  app.get("/api/admin/applications/:id", isAdmin, async (req: any, res) => {
+    try {
+      const application = await storage.getCompanionApplication(req.params.id);
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
+      }
+      res.json(application);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching application:", error);
+      res.status(500).json({ message: "Failed to fetch application" });
+    }
+  });
+
+  // Approve companion application
+  app.post("/api/admin/applications/:id/approve", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+      const { notes } = req.body;
+
+      const application = await storage.getCompanionApplication(id);
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
+      }
+
+      // Update application status
+      const updated = await storage.updateCompanionApplication(id, {
+        status: 'approved',
+        reviewedBy: adminId,
+        reviewedAt: new Date(),
+        adminNotes: notes,
+      });
+
+      // Update user to be verified provider
+      await storage.updateUser(application.userId, {
+        role: 'provider',
+        isVerified: true,
+      });
+
+      // Create audit log
+      await storage.createAuditLog({
+        entity: 'companion_application',
+        entityId: id,
+        action: 'approve',
+        performedBy: adminId,
+        details: { notes, applicantId: application.userId },
+        ipAddress: getClientIp(req),
+      });
+
+      // Send notification to applicant
+      await storage.createNotification({
+        userId: application.userId,
+        type: 'application_approved',
+        title: 'Application Approved',
+        message: 'Congratulations! Your companion application has been approved. You can now create services and accept bookings.',
+        data: { applicationId: id },
+      });
+
+      // Log email notification (would send actual email in production)
+      console.log(`[EMAIL] Application approved for user ${application.userId}: Welcome to MeetMuse BLR!`);
+
+      res.json(updated);
+    } catch (error) {
+      console.error("[ADMIN] Error approving application:", error);
+      res.status(500).json({ message: "Failed to approve application" });
+    }
+  });
+
+  // Reject companion application
+  app.post("/api/admin/applications/:id/reject", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+      const { reason, notes } = req.body;
+
+      const application = await storage.getCompanionApplication(id);
+      if (!application) {
+        return res.status(404).json({ message: "Application not found" });
+      }
+
+      // Update application status
+      const updated = await storage.updateCompanionApplication(id, {
+        status: 'rejected',
+        reviewedBy: adminId,
+        reviewedAt: new Date(),
+        rejectionReason: reason,
+        adminNotes: notes,
+      });
+
+      // Create audit log
+      await storage.createAuditLog({
+        entity: 'companion_application',
+        entityId: id,
+        action: 'reject',
+        performedBy: adminId,
+        details: { reason, notes, applicantId: application.userId },
+        ipAddress: getClientIp(req),
+      });
+
+      // Send notification to applicant
+      await storage.createNotification({
+        userId: application.userId,
+        type: 'application_rejected',
+        title: 'Application Update',
+        message: `Your companion application has been reviewed. ${reason ? `Reason: ${reason}` : 'Please contact support for more details.'}`,
+        data: { applicationId: id, reason },
+      });
+
+      // Log email notification
+      console.log(`[EMAIL] Application rejected for user ${application.userId}: ${reason || 'No reason provided'}`);
+
+      res.json(updated);
+    } catch (error) {
+      console.error("[ADMIN] Error rejecting application:", error);
+      res.status(500).json({ message: "Failed to reject application" });
+    }
+  });
+
+  // Get all users (admin)
+  app.get("/api/admin/users", isAdmin, async (req: any, res) => {
+    try {
+      const { role, isVerified, search } = req.query;
+      const users = await storage.getAllUsers({
+        role: role as string,
+        isVerified: isVerified === 'true' ? true : isVerified === 'false' ? false : undefined,
+        search: search as string,
+      });
+      res.json(users);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Update user (admin)
+  app.patch("/api/admin/users/:id", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+      const updates = req.body;
+
+      const user = await storage.updateUser(id, updates);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Create audit log
+      await storage.createAuditLog({
+        entity: 'user',
+        entityId: id,
+        action: 'update',
+        performedBy: adminId,
+        details: { updates },
+        ipAddress: getClientIp(req),
+      });
+
+      res.json(user);
+    } catch (error) {
+      console.error("[ADMIN] Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // Toggle user verification (admin)
+  app.post("/api/admin/users/:id/verify", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+      const { isVerified } = req.body;
+
+      const user = await storage.updateUser(id, { isVerified });
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Create audit log
+      await storage.createAuditLog({
+        entity: 'user',
+        entityId: id,
+        action: isVerified ? 'verify' : 'unverify',
+        performedBy: adminId,
+        details: { isVerified },
+        ipAddress: getClientIp(req),
+      });
+
+      // Notify user
+      await storage.createNotification({
+        userId: id,
+        type: isVerified ? 'verified' : 'unverified',
+        title: isVerified ? 'Profile Verified' : 'Verification Removed',
+        message: isVerified 
+          ? 'Your profile has been verified. Clients can now see your verified badge.'
+          : 'Your verification status has been updated. Please contact support for more information.',
+        data: { isVerified },
+      });
+
+      res.json(user);
+    } catch (error) {
+      console.error("[ADMIN] Error updating verification:", error);
+      res.status(500).json({ message: "Failed to update verification status" });
+    }
+  });
+
+  // Get audit logs (admin)
+  app.get("/api/admin/audit-logs", isAdmin, async (req: any, res) => {
+    try {
+      const { entity, performedBy, limit } = req.query;
+      const logs = await storage.getAuditLogs({
+        entity: entity as string,
+        performedBy: performedBy as string,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      res.json(logs);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching audit logs:", error);
+      res.status(500).json({ message: "Failed to fetch audit logs" });
+    }
+  });
+
+  // Submit companion application (user-facing)
+  app.post("/api/companion-application", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Check if user already has a pending application
+      const existingApp = await storage.getUserApplication(userId);
+      if (existingApp && existingApp.status === 'pending') {
+        return res.status(400).json({ message: "You already have a pending application" });
+      }
+
+      const parsed = insertCompanionApplicationSchema.safeParse({
+        ...req.body,
+        userId,
+      });
+
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid application data", errors: parsed.error.errors });
+      }
+
+      const application = await storage.createCompanionApplication(parsed.data);
+
+      // Log application submission
+      console.log(`[APPLICATION] New companion application from user ${userId}`);
+
+      // Notify user
+      await storage.createNotification({
+        userId,
+        type: 'application_submitted',
+        title: 'Application Received',
+        message: 'Thank you for applying to become a companion. We will review your application and get back to you soon.',
+        data: { applicationId: application.id },
+      });
+
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("[APPLICATION] Error submitting application:", error);
+      res.status(500).json({ message: "Failed to submit application" });
+    }
+  });
+
+  // Get user's own application status
+  app.get("/api/companion-application", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const application = await storage.getUserApplication(userId);
+      res.json(application || null);
+    } catch (error) {
+      console.error("[APPLICATION] Error fetching application:", error);
+      res.status(500).json({ message: "Failed to fetch application" });
     }
   });
 }
