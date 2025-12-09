@@ -21,6 +21,9 @@ export const verificationStatusEnum = pgEnum('verification_status', ['pending', 
 export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'processing', 'succeeded', 'failed', 'refunded']);
 export const transactionTypeEnum = pgEnum('transaction_type', ['payment', 'payout', 'refund', 'platform_fee']);
 export const applicationStatusEnum = pgEnum('application_status', ['pending', 'approved', 'rejected']);
+export const outreachChannelEnum = pgEnum('outreach_channel', ['email', 'whatsapp', 'instagram']);
+export const leadStatusEnum = pgEnum('lead_status', ['new', 'contacted', 'responded', 'interested', 'converted', 'not_interested', 'do_not_contact']);
+export const campaignStatusEnum = pgEnum('campaign_status', ['draft', 'active', 'paused', 'completed']);
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -320,6 +323,102 @@ export const auditLogs = pgTable("audit_logs", {
   index("idx_audit_performer").on(table.performedBy),
 ]);
 
+// Leads - potential companions to reach out to
+export const leads = pgTable("leads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  email: varchar("email"),
+  phone: varchar("phone"),
+  instagramHandle: varchar("instagram_handle"),
+  whatsappNumber: varchar("whatsapp_number"),
+  source: varchar("source"), // instagram, model_mayhem, referral, etc
+  niche: varchar("niche"), // boudoir, fitness, lifestyle, etc
+  followerCount: integer("follower_count"),
+  notes: text("notes"),
+  status: leadStatusEnum("status").default('new'),
+  lastContactedAt: timestamp("last_contacted_at"),
+  convertedUserId: varchar("converted_user_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_leads_status").on(table.status),
+  index("idx_leads_source").on(table.source),
+  index("idx_leads_email").on(table.email),
+]);
+
+// Outreach campaigns
+export const outreachCampaigns = pgTable("outreach_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  channel: outreachChannelEnum("channel").notNull(),
+  status: campaignStatusEnum("status").default('draft'),
+  targetNiches: text("target_niches").array(),
+  messageTemplate: text("message_template").notNull(),
+  followUpTemplate1: text("follow_up_template_1"),
+  followUpTemplate2: text("follow_up_template_2"),
+  followUpDays1: integer("follow_up_days_1").default(3),
+  followUpDays2: integer("follow_up_days_2").default(7),
+  dailyLimit: integer("daily_limit").default(50),
+  sentCount: integer("sent_count").default(0),
+  responseCount: integer("response_count").default(0),
+  conversionCount: integer("conversion_count").default(0),
+  createdBy: varchar("created_by").references(() => users.id),
+  scheduledTime: varchar("scheduled_time"), // HH:MM format for daily send time
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_campaigns_status").on(table.status),
+  index("idx_campaigns_channel").on(table.channel),
+]);
+
+// Outreach messages - individual messages sent to leads
+export const outreachMessages = pgTable("outreach_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").references(() => outreachCampaigns.id, { onDelete: 'cascade' }),
+  leadId: varchar("lead_id").notNull().references(() => leads.id, { onDelete: 'cascade' }),
+  channel: outreachChannelEnum("channel").notNull(),
+  messageType: varchar("message_type").default('initial'), // initial, follow_up_1, follow_up_2
+  content: text("content").notNull(),
+  personalizedContent: text("personalized_content"),
+  sentAt: timestamp("sent_at"),
+  deliveredAt: timestamp("delivered_at"),
+  readAt: timestamp("read_at"),
+  respondedAt: timestamp("responded_at"),
+  response: text("response"),
+  externalMessageId: varchar("external_message_id"), // For tracking via API
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_outreach_msgs_campaign").on(table.campaignId),
+  index("idx_outreach_msgs_lead").on(table.leadId),
+  index("idx_outreach_msgs_sent").on(table.sentAt),
+]);
+
+// Outreach events - tracking delivery, opens, clicks
+export const outreachEvents = pgTable("outreach_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  messageId: varchar("message_id").notNull().references(() => outreachMessages.id, { onDelete: 'cascade' }),
+  eventType: varchar("event_type").notNull(), // sent, delivered, opened, clicked, responded, bounced, unsubscribed
+  eventData: jsonb("event_data"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_outreach_events_message").on(table.messageId),
+  index("idx_outreach_events_type").on(table.eventType),
+]);
+
+// Do not contact list
+export const doNotContact = pgTable("do_not_contact", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email"),
+  phone: varchar("phone"),
+  reason: varchar("reason"), // unsubscribed, bounced, complained
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_dnc_email").on(table.email),
+  index("idx_dnc_phone").on(table.phone),
+]);
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   services: many(services),
@@ -450,6 +549,11 @@ export const insertReportSchema = createInsertSchema(reports).omit({ id: true, c
 export const insertUserBlockSchema = createInsertSchema(userBlocks).omit({ id: true, createdAt: true });
 export const insertCompanionApplicationSchema = createInsertSchema(companionApplications).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
+export const insertLeadSchema = createInsertSchema(leads).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOutreachCampaignSchema = createInsertSchema(outreachCampaigns).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOutreachMessageSchema = createInsertSchema(outreachMessages).omit({ id: true, createdAt: true });
+export const insertOutreachEventSchema = createInsertSchema(outreachEvents).omit({ id: true, createdAt: true });
+export const insertDoNotContactSchema = createInsertSchema(doNotContact).omit({ id: true, createdAt: true });
 
 // Types
 export type UpsertUser = typeof users.$inferInsert;
@@ -509,3 +613,18 @@ export type InsertCompanionApplication = z.infer<typeof insertCompanionApplicati
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+
+export type Lead = typeof leads.$inferSelect;
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+
+export type OutreachCampaign = typeof outreachCampaigns.$inferSelect;
+export type InsertOutreachCampaign = z.infer<typeof insertOutreachCampaignSchema>;
+
+export type OutreachMessage = typeof outreachMessages.$inferSelect;
+export type InsertOutreachMessage = z.infer<typeof insertOutreachMessageSchema>;
+
+export type OutreachEvent = typeof outreachEvents.$inferSelect;
+export type InsertOutreachEvent = z.infer<typeof insertOutreachEventSchema>;
+
+export type DoNotContact = typeof doNotContact.$inferSelect;
+export type InsertDoNotContact = z.infer<typeof insertDoNotContactSchema>;

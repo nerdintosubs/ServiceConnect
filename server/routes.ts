@@ -12,6 +12,10 @@ import {
   insertReportSchema,
   insertVerificationDocumentSchema,
   insertCompanionApplicationSchema,
+  insertLeadSchema,
+  insertOutreachCampaignSchema,
+  insertOutreachMessageSchema,
+  insertDoNotContactSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(server: Server, app: Express): Promise<void> {
@@ -971,6 +975,453 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
     } catch (error) {
       console.error("[APPLICATION] Error fetching application:", error);
       res.status(500).json({ message: "Failed to fetch application" });
+    }
+  });
+
+  // ============================================
+  // OUTREACH ROUTES (Admin Only)
+  // ============================================
+
+  // Get outreach stats
+  app.get("/api/admin/outreach/stats", isAdmin, async (req: any, res) => {
+    try {
+      const stats = await storage.getOutreachStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching outreach stats:", error);
+      res.status(500).json({ message: "Failed to fetch outreach stats" });
+    }
+  });
+
+  // Lead routes
+  app.get("/api/admin/leads", isAdmin, async (req: any, res) => {
+    try {
+      const { status, source, search } = req.query;
+      const leads = await storage.getLeads({
+        status: status as string,
+        source: source as string,
+        search: search as string,
+      });
+      res.json(leads);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching leads:", error);
+      res.status(500).json({ message: "Failed to fetch leads" });
+    }
+  });
+
+  app.post("/api/admin/leads", isAdmin, async (req: any, res) => {
+    try {
+      const adminId = req.adminUser.id;
+      const parsed = insertLeadSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid lead data", errors: parsed.error.errors });
+      }
+
+      // Check if on do-not-contact list
+      const isBlocked = await storage.isOnDoNotContactList(parsed.data.email || undefined, parsed.data.phone || undefined);
+      if (isBlocked) {
+        return res.status(400).json({ message: "Contact is on do-not-contact list" });
+      }
+
+      const lead = await storage.createLead(parsed.data);
+
+      await storage.createAuditLog({
+        entity: 'lead',
+        entityId: lead.id,
+        action: 'create',
+        performedBy: adminId,
+        details: { name: lead.name, email: lead.email },
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(201).json(lead);
+    } catch (error) {
+      console.error("[ADMIN] Error creating lead:", error);
+      res.status(500).json({ message: "Failed to create lead" });
+    }
+  });
+
+  app.get("/api/admin/leads/:id", isAdmin, async (req: any, res) => {
+    try {
+      const lead = await storage.getLead(req.params.id);
+      if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+      res.json(lead);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching lead:", error);
+      res.status(500).json({ message: "Failed to fetch lead" });
+    }
+  });
+
+  app.patch("/api/admin/leads/:id", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+
+      const lead = await storage.updateLead(id, req.body);
+      if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+
+      await storage.createAuditLog({
+        entity: 'lead',
+        entityId: id,
+        action: 'update',
+        performedBy: adminId,
+        details: { updates: req.body },
+        ipAddress: getClientIp(req),
+      });
+
+      res.json(lead);
+    } catch (error) {
+      console.error("[ADMIN] Error updating lead:", error);
+      res.status(500).json({ message: "Failed to update lead" });
+    }
+  });
+
+  app.delete("/api/admin/leads/:id", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+
+      const lead = await storage.getLead(id);
+      if (!lead) {
+        return res.status(404).json({ message: "Lead not found" });
+      }
+
+      await storage.deleteLead(id);
+
+      await storage.createAuditLog({
+        entity: 'lead',
+        entityId: id,
+        action: 'delete',
+        performedBy: adminId,
+        details: { name: lead.name, email: lead.email },
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(204).send();
+    } catch (error) {
+      console.error("[ADMIN] Error deleting lead:", error);
+      res.status(500).json({ message: "Failed to delete lead" });
+    }
+  });
+
+  // Bulk import leads from CSV
+  app.post("/api/admin/leads/import", isAdmin, async (req: any, res) => {
+    try {
+      const adminId = req.adminUser.id;
+      const { leads: leadsData } = req.body;
+
+      if (!Array.isArray(leadsData) || leadsData.length === 0) {
+        return res.status(400).json({ message: "No leads data provided" });
+      }
+
+      const validLeads = [];
+      const errors = [];
+      const doNotContactList = await storage.getDoNotContactList();
+      const blockedEmails = new Set(doNotContactList.filter(d => d.email).map(d => d.email!.toLowerCase()));
+      const blockedPhones = new Set(doNotContactList.filter(d => d.phone).map(d => d.phone));
+
+      for (let i = 0; i < leadsData.length; i++) {
+        const parsed = insertLeadSchema.safeParse(leadsData[i]);
+        if (!parsed.success) {
+          errors.push({ row: i + 1, errors: parsed.error.errors });
+          continue;
+        }
+
+        // Check do-not-contact list
+        if (parsed.data.email && blockedEmails.has(parsed.data.email.toLowerCase())) {
+          errors.push({ row: i + 1, message: "Email on do-not-contact list" });
+          continue;
+        }
+        if (parsed.data.phone && blockedPhones.has(parsed.data.phone)) {
+          errors.push({ row: i + 1, message: "Phone on do-not-contact list" });
+          continue;
+        }
+
+        validLeads.push(parsed.data);
+      }
+
+      const createdLeads = await storage.bulkCreateLeads(validLeads);
+
+      await storage.createAuditLog({
+        entity: 'lead',
+        entityId: 'bulk_import',
+        action: 'bulk_create',
+        performedBy: adminId,
+        details: { imported: createdLeads.length, failed: errors.length },
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(201).json({
+        imported: createdLeads.length,
+        failed: errors.length,
+        errors: errors.slice(0, 10), // Return first 10 errors
+        leads: createdLeads,
+      });
+    } catch (error) {
+      console.error("[ADMIN] Error importing leads:", error);
+      res.status(500).json({ message: "Failed to import leads" });
+    }
+  });
+
+  // Campaign routes
+  app.get("/api/admin/campaigns", isAdmin, async (req: any, res) => {
+    try {
+      const { status, channel } = req.query;
+      const campaigns = await storage.getCampaigns({
+        status: status as string,
+        channel: channel as string,
+      });
+      res.json(campaigns);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching campaigns:", error);
+      res.status(500).json({ message: "Failed to fetch campaigns" });
+    }
+  });
+
+  app.post("/api/admin/campaigns", isAdmin, async (req: any, res) => {
+    try {
+      const adminId = req.adminUser.id;
+      const parsed = insertOutreachCampaignSchema.safeParse({
+        ...req.body,
+        createdBy: adminId,
+      });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid campaign data", errors: parsed.error.errors });
+      }
+
+      const campaign = await storage.createCampaign(parsed.data);
+
+      await storage.createAuditLog({
+        entity: 'outreach_campaign',
+        entityId: campaign.id,
+        action: 'create',
+        performedBy: adminId,
+        details: { name: campaign.name, channel: campaign.channel },
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(201).json(campaign);
+    } catch (error) {
+      console.error("[ADMIN] Error creating campaign:", error);
+      res.status(500).json({ message: "Failed to create campaign" });
+    }
+  });
+
+  app.get("/api/admin/campaigns/:id", isAdmin, async (req: any, res) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      const stats = await storage.getCampaignStats(campaign.id);
+      res.json({ ...campaign, stats });
+    } catch (error) {
+      console.error("[ADMIN] Error fetching campaign:", error);
+      res.status(500).json({ message: "Failed to fetch campaign" });
+    }
+  });
+
+  app.patch("/api/admin/campaigns/:id", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+
+      const campaign = await storage.updateCampaign(id, req.body);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      await storage.createAuditLog({
+        entity: 'outreach_campaign',
+        entityId: id,
+        action: 'update',
+        performedBy: adminId,
+        details: { updates: req.body },
+        ipAddress: getClientIp(req),
+      });
+
+      res.json(campaign);
+    } catch (error) {
+      console.error("[ADMIN] Error updating campaign:", error);
+      res.status(500).json({ message: "Failed to update campaign" });
+    }
+  });
+
+  app.delete("/api/admin/campaigns/:id", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+
+      const campaign = await storage.getCampaign(id);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      await storage.deleteCampaign(id);
+
+      await storage.createAuditLog({
+        entity: 'outreach_campaign',
+        entityId: id,
+        action: 'delete',
+        performedBy: adminId,
+        details: { name: campaign.name },
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(204).send();
+    } catch (error) {
+      console.error("[ADMIN] Error deleting campaign:", error);
+      res.status(500).json({ message: "Failed to delete campaign" });
+    }
+  });
+
+  // Trigger campaign send
+  app.post("/api/admin/campaigns/:id/send", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+      const { leadIds } = req.body;
+
+      const campaign = await storage.getCampaign(id);
+      if (!campaign) {
+        return res.status(404).json({ message: "Campaign not found" });
+      }
+
+      if (!Array.isArray(leadIds) || leadIds.length === 0) {
+        return res.status(400).json({ message: "No leads specified for campaign" });
+      }
+
+      // Create outreach messages for each lead
+      const messages = [];
+      for (const leadId of leadIds) {
+        const lead = await storage.getLead(leadId);
+        if (!lead) continue;
+
+        // Check do-not-contact list
+        const isBlocked = await storage.isOnDoNotContactList(lead.email || undefined, lead.phone || undefined);
+        if (isBlocked) continue;
+
+        // Create the message record
+        const message = await storage.createOutreachMessage({
+          campaignId: id,
+          leadId,
+          channel: campaign.channel,
+          content: campaign.messageTemplate,
+          sentAt: new Date(),
+        });
+
+        messages.push(message);
+
+        // Update lead status
+        if (lead.status === 'new') {
+          await storage.updateLead(leadId, { status: 'contacted' });
+        }
+      }
+
+      // Update campaign status to active if not already
+      if (campaign.status === 'draft') {
+        await storage.updateCampaign(id, { status: 'active' });
+      }
+
+      await storage.createAuditLog({
+        entity: 'outreach_campaign',
+        entityId: id,
+        action: 'send',
+        performedBy: adminId,
+        details: { messageCount: messages.length, leadCount: leadIds.length },
+        ipAddress: getClientIp(req),
+      });
+
+      console.log(`[OUTREACH] Campaign ${id} sent to ${messages.length} leads`);
+
+      res.json({
+        success: true,
+        messagesSent: messages.length,
+        messagesSkipped: leadIds.length - messages.length,
+      });
+    } catch (error) {
+      console.error("[ADMIN] Error sending campaign:", error);
+      res.status(500).json({ message: "Failed to send campaign" });
+    }
+  });
+
+  // Do not contact list routes
+  app.get("/api/admin/do-not-contact", isAdmin, async (req: any, res) => {
+    try {
+      const list = await storage.getDoNotContactList();
+      res.json(list);
+    } catch (error) {
+      console.error("[ADMIN] Error fetching do-not-contact list:", error);
+      res.status(500).json({ message: "Failed to fetch do-not-contact list" });
+    }
+  });
+
+  app.post("/api/admin/do-not-contact", isAdmin, async (req: any, res) => {
+    try {
+      const adminId = req.adminUser.id;
+      const parsed = insertDoNotContactSchema.safeParse({
+        ...req.body,
+        addedBy: adminId,
+      });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
+      }
+
+      const entry = await storage.addToDoNotContact(parsed.data);
+
+      // If there's a corresponding lead, update its status
+      const leads = await storage.searchLeads(parsed.data.email || parsed.data.phone || '');
+      for (const lead of leads) {
+        if ((parsed.data.email && lead.email === parsed.data.email) || 
+            (parsed.data.phone && lead.phone === parsed.data.phone)) {
+          await storage.updateLead(lead.id, { status: 'do_not_contact' });
+        }
+      }
+
+      await storage.createAuditLog({
+        entity: 'do_not_contact',
+        entityId: entry.id,
+        action: 'create',
+        performedBy: adminId,
+        details: { email: parsed.data.email, phone: parsed.data.phone, reason: parsed.data.reason },
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("[ADMIN] Error adding to do-not-contact list:", error);
+      res.status(500).json({ message: "Failed to add to do-not-contact list" });
+    }
+  });
+
+  app.delete("/api/admin/do-not-contact/:id", isAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const adminId = req.adminUser.id;
+
+      await storage.removeFromDoNotContact(id);
+
+      await storage.createAuditLog({
+        entity: 'do_not_contact',
+        entityId: id,
+        action: 'delete',
+        performedBy: adminId,
+        details: {},
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(204).send();
+    } catch (error) {
+      console.error("[ADMIN] Error removing from do-not-contact list:", error);
+      res.status(500).json({ message: "Failed to remove from do-not-contact list" });
     }
   });
 }

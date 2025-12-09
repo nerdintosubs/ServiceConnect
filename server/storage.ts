@@ -18,6 +18,11 @@ import {
   userBlocks,
   companionApplications,
   auditLogs,
+  leads,
+  outreachCampaigns,
+  outreachMessages,
+  outreachEvents,
+  doNotContact,
   type User,
   type UpsertUser,
   type Service,
@@ -56,6 +61,16 @@ import {
   type InsertCompanionApplication,
   type AuditLog,
   type InsertAuditLog,
+  type Lead,
+  type InsertLead,
+  type OutreachCampaign,
+  type InsertOutreachCampaign,
+  type OutreachMessage,
+  type InsertOutreachMessage,
+  type OutreachEvent,
+  type InsertOutreachEvent,
+  type DoNotContact,
+  type InsertDoNotContact,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, gte, lte, ilike, inArray } from "drizzle-orm";
@@ -212,6 +227,58 @@ export interface IStorage {
     pendingApplications: number;
     totalBookings: number;
     totalRevenue: string;
+  }>;
+
+  // Lead operations
+  getLeads(filters?: { status?: string; source?: string; search?: string }): Promise<Lead[]>;
+  getLead(id: string): Promise<Lead | undefined>;
+  getLeadsByStatus(status: string): Promise<Lead[]>;
+  searchLeads(query: string): Promise<Lead[]>;
+  createLead(lead: InsertLead): Promise<Lead>;
+  updateLead(id: string, data: Partial<Lead>): Promise<Lead | undefined>;
+  deleteLead(id: string): Promise<void>;
+  bulkCreateLeads(leads: InsertLead[]): Promise<Lead[]>;
+
+  // Outreach campaign operations
+  getCampaigns(filters?: { status?: string; channel?: string }): Promise<OutreachCampaign[]>;
+  getCampaign(id: string): Promise<OutreachCampaign | undefined>;
+  createCampaign(campaign: InsertOutreachCampaign): Promise<OutreachCampaign>;
+  updateCampaign(id: string, data: Partial<OutreachCampaign>): Promise<OutreachCampaign | undefined>;
+  deleteCampaign(id: string): Promise<void>;
+  getCampaignStats(campaignId: string): Promise<{
+    totalSent: number;
+    totalDelivered: number;
+    totalOpened: number;
+    totalResponded: number;
+    totalConverted: number;
+  }>;
+
+  // Outreach message operations
+  getOutreachMessages(filters?: { campaignId?: string; leadId?: string }): Promise<OutreachMessage[]>;
+  getOutreachMessage(id: string): Promise<OutreachMessage | undefined>;
+  createOutreachMessage(message: InsertOutreachMessage): Promise<OutreachMessage>;
+  updateOutreachMessage(id: string, data: Partial<OutreachMessage>): Promise<OutreachMessage | undefined>;
+  getMessagesByLead(leadId: string): Promise<OutreachMessage[]>;
+  getMessagesByCampaign(campaignId: string): Promise<OutreachMessage[]>;
+
+  // Outreach event operations
+  createOutreachEvent(event: InsertOutreachEvent): Promise<OutreachEvent>;
+  getOutreachEvents(messageId: string): Promise<OutreachEvent[]>;
+
+  // Do not contact operations
+  addToDoNotContact(entry: InsertDoNotContact): Promise<DoNotContact>;
+  isOnDoNotContactList(email?: string, phone?: string): Promise<boolean>;
+  removeFromDoNotContact(id: string): Promise<void>;
+  getDoNotContactList(): Promise<DoNotContact[]>;
+
+  // Outreach stats
+  getOutreachStats(): Promise<{
+    totalLeads: number;
+    leadsByStatus: Record<string, number>;
+    activeCampaigns: number;
+    totalMessagesSent: number;
+    responseRate: number;
+    conversionRate: number;
   }>;
 }
 
@@ -1084,6 +1151,292 @@ export class DatabaseStorage implements IStorage {
       pendingApplications: Number(pendingApps?.count || 0),
       totalBookings: Number(bookingCount?.count || 0),
       totalRevenue: revenue?.total || "0",
+    };
+  }
+
+  // Lead operations
+  async getLeads(filters?: { status?: string; source?: string; search?: string }): Promise<Lead[]> {
+    const conditions = [];
+    if (filters?.status) conditions.push(eq(leads.status, filters.status as any));
+    if (filters?.source) conditions.push(eq(leads.source, filters.source));
+    if (filters?.search) {
+      conditions.push(
+        or(
+          ilike(leads.name, `%${filters.search}%`),
+          ilike(leads.email, `%${filters.search}%`),
+          ilike(leads.instagramHandle, `%${filters.search}%`)
+        )
+      );
+    }
+
+    return db
+      .select()
+      .from(leads)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(leads.createdAt));
+  }
+
+  async getLead(id: string): Promise<Lead | undefined> {
+    const [lead] = await db.select().from(leads).where(eq(leads.id, id));
+    return lead;
+  }
+
+  async getLeadsByStatus(status: string): Promise<Lead[]> {
+    return db
+      .select()
+      .from(leads)
+      .where(eq(leads.status, status as any))
+      .orderBy(desc(leads.createdAt));
+  }
+
+  async searchLeads(query: string): Promise<Lead[]> {
+    return db
+      .select()
+      .from(leads)
+      .where(
+        or(
+          ilike(leads.name, `%${query}%`),
+          ilike(leads.email, `%${query}%`),
+          ilike(leads.instagramHandle, `%${query}%`),
+          ilike(leads.phone, `%${query}%`)
+        )
+      )
+      .orderBy(desc(leads.createdAt));
+  }
+
+  async createLead(lead: InsertLead): Promise<Lead> {
+    const [newLead] = await db.insert(leads).values(lead).returning();
+    return newLead;
+  }
+
+  async updateLead(id: string, data: Partial<Lead>): Promise<Lead | undefined> {
+    const [lead] = await db
+      .update(leads)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(leads.id, id))
+      .returning();
+    return lead;
+  }
+
+  async deleteLead(id: string): Promise<void> {
+    await db.delete(leads).where(eq(leads.id, id));
+  }
+
+  async bulkCreateLeads(leadsData: InsertLead[]): Promise<Lead[]> {
+    if (leadsData.length === 0) return [];
+    const newLeads = await db.insert(leads).values(leadsData).returning();
+    return newLeads;
+  }
+
+  // Outreach campaign operations
+  async getCampaigns(filters?: { status?: string; channel?: string }): Promise<OutreachCampaign[]> {
+    const conditions = [];
+    if (filters?.status) conditions.push(eq(outreachCampaigns.status, filters.status as any));
+    if (filters?.channel) conditions.push(eq(outreachCampaigns.channel, filters.channel as any));
+
+    return db
+      .select()
+      .from(outreachCampaigns)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(outreachCampaigns.createdAt));
+  }
+
+  async getCampaign(id: string): Promise<OutreachCampaign | undefined> {
+    const [campaign] = await db.select().from(outreachCampaigns).where(eq(outreachCampaigns.id, id));
+    return campaign;
+  }
+
+  async createCampaign(campaign: InsertOutreachCampaign): Promise<OutreachCampaign> {
+    const [newCampaign] = await db.insert(outreachCampaigns).values(campaign).returning();
+    return newCampaign;
+  }
+
+  async updateCampaign(id: string, data: Partial<OutreachCampaign>): Promise<OutreachCampaign | undefined> {
+    const [campaign] = await db
+      .update(outreachCampaigns)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(outreachCampaigns.id, id))
+      .returning();
+    return campaign;
+  }
+
+  async deleteCampaign(id: string): Promise<void> {
+    await db.delete(outreachCampaigns).where(eq(outreachCampaigns.id, id));
+  }
+
+  async getCampaignStats(campaignId: string): Promise<{
+    totalSent: number;
+    totalDelivered: number;
+    totalOpened: number;
+    totalResponded: number;
+    totalConverted: number;
+  }> {
+    const msgs = await db
+      .select()
+      .from(outreachMessages)
+      .where(eq(outreachMessages.campaignId, campaignId));
+
+    const sentCount = msgs.filter(m => m.sentAt !== null).length;
+    const deliveredCount = msgs.filter(m => m.deliveredAt !== null).length;
+    const openedCount = msgs.filter(m => m.readAt !== null).length;
+    const respondedCount = msgs.filter(m => m.respondedAt !== null).length;
+
+    const leadIds = msgs.map(m => m.leadId);
+    let convertedCount = 0;
+    if (leadIds.length > 0) {
+      const convertedLeads = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(leads)
+        .where(and(inArray(leads.id, leadIds), eq(leads.status, 'converted')));
+      convertedCount = Number(convertedLeads[0]?.count || 0);
+    }
+
+    return {
+      totalSent: sentCount,
+      totalDelivered: deliveredCount,
+      totalOpened: openedCount,
+      totalResponded: respondedCount,
+      totalConverted: convertedCount,
+    };
+  }
+
+  // Outreach message operations
+  async getOutreachMessages(filters?: { campaignId?: string; leadId?: string }): Promise<OutreachMessage[]> {
+    const conditions = [];
+    if (filters?.campaignId) conditions.push(eq(outreachMessages.campaignId, filters.campaignId));
+    if (filters?.leadId) conditions.push(eq(outreachMessages.leadId, filters.leadId));
+
+    return db
+      .select()
+      .from(outreachMessages)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(outreachMessages.createdAt));
+  }
+
+  async getOutreachMessage(id: string): Promise<OutreachMessage | undefined> {
+    const [message] = await db.select().from(outreachMessages).where(eq(outreachMessages.id, id));
+    return message;
+  }
+
+  async createOutreachMessage(message: InsertOutreachMessage): Promise<OutreachMessage> {
+    const [newMessage] = await db.insert(outreachMessages).values(message).returning();
+    return newMessage;
+  }
+
+  async updateOutreachMessage(id: string, data: Partial<OutreachMessage>): Promise<OutreachMessage | undefined> {
+    const [message] = await db
+      .update(outreachMessages)
+      .set(data)
+      .where(eq(outreachMessages.id, id))
+      .returning();
+    return message;
+  }
+
+  async getMessagesByLead(leadId: string): Promise<OutreachMessage[]> {
+    return db
+      .select()
+      .from(outreachMessages)
+      .where(eq(outreachMessages.leadId, leadId))
+      .orderBy(desc(outreachMessages.createdAt));
+  }
+
+  async getMessagesByCampaign(campaignId: string): Promise<OutreachMessage[]> {
+    return db
+      .select()
+      .from(outreachMessages)
+      .where(eq(outreachMessages.campaignId, campaignId))
+      .orderBy(desc(outreachMessages.createdAt));
+  }
+
+  // Outreach event operations
+  async createOutreachEvent(event: InsertOutreachEvent): Promise<OutreachEvent> {
+    const [newEvent] = await db.insert(outreachEvents).values(event).returning();
+    return newEvent;
+  }
+
+  async getOutreachEvents(messageId: string): Promise<OutreachEvent[]> {
+    return db
+      .select()
+      .from(outreachEvents)
+      .where(eq(outreachEvents.messageId, messageId))
+      .orderBy(desc(outreachEvents.createdAt));
+  }
+
+  // Do not contact operations
+  async addToDoNotContact(entry: InsertDoNotContact): Promise<DoNotContact> {
+    const [newEntry] = await db.insert(doNotContact).values(entry).returning();
+    return newEntry;
+  }
+
+  async isOnDoNotContactList(email?: string, phone?: string): Promise<boolean> {
+    if (!email && !phone) return false;
+
+    const conditions = [];
+    if (email) conditions.push(eq(doNotContact.email, email));
+    if (phone) conditions.push(eq(doNotContact.phone, phone));
+
+    const [entry] = await db
+      .select()
+      .from(doNotContact)
+      .where(or(...conditions));
+    return !!entry;
+  }
+
+  async removeFromDoNotContact(id: string): Promise<void> {
+    await db.delete(doNotContact).where(eq(doNotContact.id, id));
+  }
+
+  async getDoNotContactList(): Promise<DoNotContact[]> {
+    return db.select().from(doNotContact).orderBy(desc(doNotContact.createdAt));
+  }
+
+  // Outreach stats
+  async getOutreachStats(): Promise<{
+    totalLeads: number;
+    leadsByStatus: Record<string, number>;
+    activeCampaigns: number;
+    totalMessagesSent: number;
+    responseRate: number;
+    conversionRate: number;
+  }> {
+    const [leadCount] = await db.select({ count: sql<number>`count(*)` }).from(leads);
+    const [activeCampaignCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(outreachCampaigns)
+      .where(eq(outreachCampaigns.status, 'active'));
+
+    const allLeads = await db.select({ status: leads.status }).from(leads);
+    const leadsByStatus: Record<string, number> = {};
+    for (const lead of allLeads) {
+      const status = lead.status || 'new';
+      leadsByStatus[status] = (leadsByStatus[status] || 0) + 1;
+    }
+
+    const allMessages = await db.select().from(outreachMessages);
+    const sentMessages = allMessages.filter(m => m.sentAt !== null);
+    const respondedMessages = allMessages.filter(m => m.respondedAt !== null);
+
+    const responseRate = sentMessages.length > 0
+      ? (respondedMessages.length / sentMessages.length) * 100
+      : 0;
+
+    const [convertedCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(leads)
+      .where(eq(leads.status, 'converted'));
+
+    const totalLeadsCount = Number(leadCount?.count || 0);
+    const conversionRate = totalLeadsCount > 0
+      ? (Number(convertedCount?.count || 0) / totalLeadsCount) * 100
+      : 0;
+
+    return {
+      totalLeads: totalLeadsCount,
+      leadsByStatus,
+      activeCampaigns: Number(activeCampaignCount?.count || 0),
+      totalMessagesSent: sentMessages.length,
+      responseRate: Math.round(responseRate * 100) / 100,
+      conversionRate: Math.round(conversionRate * 100) / 100,
     };
   }
 }
