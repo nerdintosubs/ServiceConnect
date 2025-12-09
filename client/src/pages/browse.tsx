@@ -30,10 +30,11 @@ import {
   X,
   MapPin,
   CheckCircle,
-  Camera,
-  Calendar,
-  Palette,
-  Sparkles,
+  Coffee,
+  Wine,
+  Lock,
+  CalendarHeart,
+  Plane,
 } from "lucide-react";
 import type { User, Service, Review } from "@shared/schema";
 
@@ -46,10 +47,11 @@ interface ProviderWithDetails extends User {
 }
 
 const categories = [
-  { id: "photography", name: "Photography", icon: Camera },
-  { id: "meetings", name: "Private Meetings", icon: Calendar },
-  { id: "creative", name: "Creative Services", icon: Palette },
-  { id: "wellness", name: "Wellness", icon: Sparkles },
+  { id: "cat-coffee", name: "Coffee Date", icon: Coffee },
+  { id: "cat-dinner", name: "Dinner Companion", icon: Wine },
+  { id: "cat-private", name: "Private Meet", icon: Lock },
+  { id: "cat-event", name: "Event Partner", icon: CalendarHeart },
+  { id: "cat-extended", name: "Extended Escape", icon: Plane },
 ];
 
 const sortOptions = [
@@ -163,7 +165,7 @@ export default function Browse() {
           className="flex items-center gap-2 text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
         >
           <CheckCircle className="h-4 w-4 text-green-600" />
-          Verified providers only
+          Verified companions only
         </label>
       </div>
 
@@ -183,10 +185,10 @@ export default function Browse() {
         <div className="container mx-auto px-4 py-8">
           <div className="mb-8">
             <h1 className="text-3xl font-bold" data-testid="text-browse-title">
-              Browse Service Providers
+              Browse Companions
             </h1>
             <p className="mt-2 text-muted-foreground">
-              Find trusted professionals for your needs
+              Discover verified companions for memorable experiences in Bangalore
             </p>
           </div>
 
@@ -195,7 +197,7 @@ export default function Browse() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Search providers or services..."
+                placeholder="Search companions..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"

@@ -82,7 +82,18 @@ MeetMuse BLR is an exclusive companion platform for Bangalore, connecting verifi
 ## Development
 - Run `npm run dev` to start the development server
 - Run `npm run db:push` to sync database schema
+- Run `npx tsx server/seed.ts` to seed sample companions and services
 - The app runs on port 5000
+
+## Sample Data
+The platform includes 5 sample companions for demonstration:
+1. **Velvet Muse** - Premium all-round companion (verified)
+2. **Ruby Starlight** - Dinner & Event specialist (verified)
+3. **Maya Bloom** - Coffee Date specialist (verified)
+4. **Aria Noir** - Private Meet expert (verified)
+5. **Luna Grace** - Extended Escape specialist (pending verification)
+
+Each companion has 3-10 services across different meet categories.
 
 ## Payment Model
 Payments are handled directly between companions and clients (offline/direct).
