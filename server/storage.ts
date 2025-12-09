@@ -16,6 +16,8 @@ import {
   emergencyContacts,
   reports,
   userBlocks,
+  companionApplications,
+  auditLogs,
   type User,
   type UpsertUser,
   type Service,
@@ -50,6 +52,10 @@ import {
   type InsertReport,
   type UserBlock,
   type InsertUserBlock,
+  type CompanionApplication,
+  type InsertCompanionApplication,
+  type AuditLog,
+  type InsertAuditLog,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, gte, lte, ilike, inArray } from "drizzle-orm";
@@ -185,6 +191,28 @@ export interface IStorage {
   blockUser(block: InsertUserBlock): Promise<UserBlock>;
   unblockUser(blockerId: string, blockedId: string): Promise<void>;
   getBlockedUsers(userId: string): Promise<(UserBlock & { blockedUser?: User })[]>;
+
+  // Companion application operations
+  createCompanionApplication(application: InsertCompanionApplication): Promise<CompanionApplication>;
+  getCompanionApplications(status?: string): Promise<(CompanionApplication & { user?: User })[]>;
+  getCompanionApplication(id: string): Promise<CompanionApplication & { user?: User } | undefined>;
+  getUserApplication(userId: string): Promise<CompanionApplication | undefined>;
+  updateCompanionApplication(id: string, data: Partial<CompanionApplication>): Promise<CompanionApplication | undefined>;
+
+  // Audit log operations
+  createAuditLog(log: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(filters?: { entity?: string; performedBy?: string; limit?: number }): Promise<(AuditLog & { performer?: User })[]>;
+
+  // Admin operations
+  getAllUsers(filters?: { role?: string; isVerified?: boolean; search?: string }): Promise<User[]>;
+  getAdminStats(): Promise<{
+    totalUsers: number;
+    totalProviders: number;
+    verifiedProviders: number;
+    pendingApplications: number;
+    totalBookings: number;
+    totalRevenue: string;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -924,6 +952,139 @@ export class DatabaseStorage implements IStorage {
         return { ...block, blockedUser };
       })
     );
+  }
+
+  // Companion application operations
+  async createCompanionApplication(application: InsertCompanionApplication): Promise<CompanionApplication> {
+    const [newApp] = await db.insert(companionApplications).values(application).returning();
+    return newApp;
+  }
+
+  async getCompanionApplications(status?: string): Promise<(CompanionApplication & { user?: User })[]> {
+    const whereClause = status ? eq(companionApplications.status, status as any) : undefined;
+    const apps = await db
+      .select()
+      .from(companionApplications)
+      .where(whereClause)
+      .orderBy(desc(companionApplications.createdAt));
+
+    return Promise.all(
+      apps.map(async (app) => {
+        const [user] = await db.select().from(users).where(eq(users.id, app.userId));
+        return { ...app, user };
+      })
+    );
+  }
+
+  async getCompanionApplication(id: string): Promise<CompanionApplication & { user?: User } | undefined> {
+    const [app] = await db.select().from(companionApplications).where(eq(companionApplications.id, id));
+    if (!app) return undefined;
+
+    const [user] = await db.select().from(users).where(eq(users.id, app.userId));
+    return { ...app, user };
+  }
+
+  async getUserApplication(userId: string): Promise<CompanionApplication | undefined> {
+    const [app] = await db
+      .select()
+      .from(companionApplications)
+      .where(eq(companionApplications.userId, userId))
+      .orderBy(desc(companionApplications.createdAt));
+    return app;
+  }
+
+  async updateCompanionApplication(id: string, data: Partial<CompanionApplication>): Promise<CompanionApplication | undefined> {
+    const [app] = await db
+      .update(companionApplications)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(companionApplications.id, id))
+      .returning();
+    return app;
+  }
+
+  // Audit log operations
+  async createAuditLog(log: InsertAuditLog): Promise<AuditLog> {
+    const [newLog] = await db.insert(auditLogs).values(log).returning();
+    return newLog;
+  }
+
+  async getAuditLogs(filters?: { entity?: string; performedBy?: string; limit?: number }): Promise<(AuditLog & { performer?: User })[]> {
+    const conditions = [];
+    if (filters?.entity) conditions.push(eq(auditLogs.entity, filters.entity));
+    if (filters?.performedBy) conditions.push(eq(auditLogs.performedBy, filters.performedBy));
+
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(filters?.limit || 100);
+
+    return Promise.all(
+      logs.map(async (log) => {
+        const [performer] = await db.select().from(users).where(eq(users.id, log.performedBy));
+        return { ...log, performer };
+      })
+    );
+  }
+
+  // Admin operations
+  async getAllUsers(filters?: { role?: string; isVerified?: boolean; search?: string }): Promise<User[]> {
+    const conditions = [];
+    if (filters?.role) conditions.push(eq(users.role, filters.role as any));
+    if (filters?.isVerified !== undefined) conditions.push(eq(users.isVerified, filters.isVerified));
+    if (filters?.search) {
+      conditions.push(
+        or(
+          ilike(users.firstName, `%${filters.search}%`),
+          ilike(users.lastName, `%${filters.search}%`),
+          ilike(users.email, `%${filters.search}%`)
+        )
+      );
+    }
+
+    return db
+      .select()
+      .from(users)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(users.createdAt));
+  }
+
+  async getAdminStats(): Promise<{
+    totalUsers: number;
+    totalProviders: number;
+    verifiedProviders: number;
+    pendingApplications: number;
+    totalBookings: number;
+    totalRevenue: string;
+  }> {
+    const [userCount] = await db.select({ count: sql<number>`count(*)` }).from(users);
+    const [providerCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(users)
+      .where(or(eq(users.role, 'provider'), eq(users.role, 'both')));
+    const [verifiedCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(users)
+      .where(and(or(eq(users.role, 'provider'), eq(users.role, 'both')), eq(users.isVerified, true)));
+    const [pendingApps] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(companionApplications)
+      .where(eq(companionApplications.status, 'pending'));
+    const [bookingCount] = await db.select({ count: sql<number>`count(*)` }).from(bookings);
+    const [revenue] = await db
+      .select({ total: sql<string>`COALESCE(SUM(CAST(${bookings.totalPrice} AS DECIMAL)), 0)` })
+      .from(bookings)
+      .where(eq(bookings.status, 'completed'));
+
+    return {
+      totalUsers: Number(userCount?.count || 0),
+      totalProviders: Number(providerCount?.count || 0),
+      verifiedProviders: Number(verifiedCount?.count || 0),
+      pendingApplications: Number(pendingApps?.count || 0),
+      totalBookings: Number(bookingCount?.count || 0),
+      totalRevenue: revenue?.total || "0",
+    };
   }
 }
 
