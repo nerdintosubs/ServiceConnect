@@ -79,4 +79,4 @@ task = "workflow.run"
 args = "Start application"
 
 [agent]
-integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_database:1.0.0", "stripe:1.0.0"]
+integrations = ["javascript_log_in_with_replit:1.0.0", "javascript_database:1.0.0", "stripe:1.0.0", "sendgrid:1.0.0"]

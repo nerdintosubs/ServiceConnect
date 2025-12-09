@@ -3,6 +3,7 @@ import type { Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { isAdmin, getClientIp } from "./adminAuth";
+import { sendOutreachEmail, personalizeTemplate } from "./sendgrid";
 import { 
   insertBookingSchema, 
   insertReviewSchema, 
@@ -736,7 +737,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         status: 'approved',
         reviewedBy: adminId,
         reviewedAt: new Date(),
-        adminNotes: notes,
+        reviewNotes: notes,
       });
 
       // Update user to be verified provider
@@ -791,8 +792,7 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         status: 'rejected',
         reviewedBy: adminId,
         reviewedAt: new Date(),
-        rejectionReason: reason,
-        adminNotes: notes,
+        reviewNotes: `${reason ? `Reason: ${reason}. ` : ''}${notes || ''}`.trim() || null,
       });
 
       // Create audit log
@@ -1298,15 +1298,34 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
         return res.status(400).json({ message: "No leads specified for campaign" });
       }
 
-      // Create outreach messages for each lead
+      // Create outreach messages for each lead and send emails
       const messages = [];
+      const emailResults = { sent: 0, failed: 0, skipped: 0 };
+
       for (const leadId of leadIds) {
         const lead = await storage.getLead(leadId);
         if (!lead) continue;
 
         // Check do-not-contact list
         const isBlocked = await storage.isOnDoNotContactList(lead.email || undefined, lead.phone || undefined);
-        if (isBlocked) continue;
+        if (isBlocked) {
+          emailResults.skipped++;
+          continue;
+        }
+
+        // Skip if email channel but no email
+        if (campaign.channel === 'email' && !lead.email) {
+          emailResults.skipped++;
+          continue;
+        }
+
+        // Personalize the message template
+        const personalizedContent = personalizeTemplate(campaign.messageTemplate, {
+          name: lead.name,
+          niche: lead.niche,
+          followerCount: lead.followerCount,
+          instagramHandle: lead.instagramHandle,
+        });
 
         // Create the message record
         const message = await storage.createOutreachMessage({
@@ -1314,37 +1333,93 @@ export async function registerRoutes(server: Server, app: Express): Promise<void
           leadId,
           channel: campaign.channel,
           content: campaign.messageTemplate,
-          sentAt: new Date(),
+          personalizedContent,
         });
+
+        // Send the email if channel is email
+        if (campaign.channel === 'email' && lead.email) {
+          try {
+            const result = await sendOutreachEmail({
+              to: lead.email,
+              subject: `Exclusive Opportunity: Join MeetMuse BLR`,
+              htmlContent: personalizedContent,
+            });
+
+            if (result.success) {
+              // Update message with sent status
+              await storage.updateOutreachMessage(message.id, {
+                sentAt: new Date(),
+                externalMessageId: result.messageId,
+              });
+
+              // Create sent event
+              await storage.createOutreachEvent({
+                messageId: message.id,
+                eventType: 'sent',
+                eventData: { messageId: result.messageId },
+              });
+
+              emailResults.sent++;
+            } else {
+              // Update message with error
+              await storage.updateOutreachMessage(message.id, {
+                errorMessage: result.error,
+              });
+              emailResults.failed++;
+            }
+          } catch (emailError: any) {
+            console.error(`[OUTREACH] Email send error for ${lead.email}:`, emailError);
+            await storage.updateOutreachMessage(message.id, {
+              errorMessage: emailError.message,
+            });
+            emailResults.failed++;
+          }
+        } else {
+          // For non-email channels, just log (WhatsApp requires separate integration)
+          console.log(`[OUTREACH] ${campaign.channel} message queued for lead ${leadId}`);
+          await storage.updateOutreachMessage(message.id, { sentAt: new Date() });
+          emailResults.sent++;
+        }
 
         messages.push(message);
 
         // Update lead status
         if (lead.status === 'new') {
-          await storage.updateLead(leadId, { status: 'contacted' });
+          await storage.updateLead(leadId, { 
+            status: 'contacted',
+            lastContactedAt: new Date(),
+          });
         }
       }
 
-      // Update campaign status to active if not already
-      if (campaign.status === 'draft') {
-        await storage.updateCampaign(id, { status: 'active' });
-      }
+      // Update campaign status and counts
+      await storage.updateCampaign(id, { 
+        status: campaign.status === 'draft' ? 'active' : campaign.status,
+        sentCount: (campaign.sentCount || 0) + emailResults.sent,
+      });
 
       await storage.createAuditLog({
         entity: 'outreach_campaign',
         entityId: id,
         action: 'send',
         performedBy: adminId,
-        details: { messageCount: messages.length, leadCount: leadIds.length },
+        details: { 
+          messageCount: messages.length, 
+          leadCount: leadIds.length,
+          emailsSent: emailResults.sent,
+          emailsFailed: emailResults.failed,
+          emailsSkipped: emailResults.skipped,
+        },
         ipAddress: getClientIp(req),
       });
 
-      console.log(`[OUTREACH] Campaign ${id} sent to ${messages.length} leads`);
+      console.log(`[OUTREACH] Campaign ${id}: sent=${emailResults.sent}, failed=${emailResults.failed}, skipped=${emailResults.skipped}`);
 
       res.json({
         success: true,
-        messagesSent: messages.length,
-        messagesSkipped: leadIds.length - messages.length,
+        messagesSent: emailResults.sent,
+        messagesFailed: emailResults.failed,
+        messagesSkipped: emailResults.skipped,
       });
     } catch (error) {
       console.error("[ADMIN] Error sending campaign:", error);
