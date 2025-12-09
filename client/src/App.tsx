@@ -18,12 +18,25 @@ import BecomeProvider from "@/pages/become-provider";
 import Services from "@/pages/services";
 import ServiceForm from "@/pages/service-form";
 import AdminDashboard from "@/pages/admin";
+import { HowItWorks, Pricing, HelpCenter, SafetyGuidelines, Contact, FAQ } from "@/pages/info-pages";
+import { TermsOfService, PrivacyPolicy, CookiePolicy } from "@/pages/legal-pages";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
   return (
     <Switch>
+      {/* Public static pages - accessible to all */}
+      <Route path="/how-it-works" component={HowItWorks} />
+      <Route path="/pricing" component={Pricing} />
+      <Route path="/help" component={HelpCenter} />
+      <Route path="/safety" component={SafetyGuidelines} />
+      <Route path="/contact" component={Contact} />
+      <Route path="/faq" component={FAQ} />
+      <Route path="/terms" component={TermsOfService} />
+      <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/cookies" component={CookiePolicy} />
+      
       {isLoading || !isAuthenticated ? (
         <>
           <Route path="/" component={Landing} />
