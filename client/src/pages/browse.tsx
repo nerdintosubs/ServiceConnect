@@ -74,8 +74,21 @@ export default function Browse() {
   const [location, setLocationFilter] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // Build query string from filters
+  const buildQueryString = () => {
+    const params = new URLSearchParams();
+    if (searchQuery) params.set('search', searchQuery);
+    if (selectedCategories.length > 0) params.set('categories', selectedCategories.join(','));
+    if (priceRange[0] > 0) params.set('priceMin', priceRange[0].toString());
+    if (priceRange[1] < 500) params.set('priceMax', priceRange[1].toString());
+    if (verifiedOnly) params.set('verifiedOnly', 'true');
+    if (location) params.set('location', location);
+    const queryString = params.toString();
+    return queryString ? `/api/providers?${queryString}` : '/api/providers';
+  };
+
   const { data: providers, isLoading } = useQuery<ProviderWithDetails[]>({
-    queryKey: ["/api/providers", { search: searchQuery, categories: selectedCategories, priceRange, verifiedOnly, sortBy, location }],
+    queryKey: [buildQueryString()],
   });
 
   const activeFiltersCount = [
