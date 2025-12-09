@@ -17,6 +17,7 @@ import Profile from "@/pages/profile";
 import BecomeProvider from "@/pages/become-provider";
 import Services from "@/pages/services";
 import ServiceForm from "@/pages/service-form";
+import AdminDashboard from "@/pages/admin";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -46,6 +47,7 @@ function Router() {
           <Route path="/services/new">{() => <ServiceForm mode="create" />}</Route>
           <Route path="/services/:id/edit">{() => <ServiceForm mode="edit" />}</Route>
           <Route path="/become-provider" component={BecomeProvider} />
+          <Route path="/admin" component={AdminDashboard} />
         </>
       )}
       <Route component={NotFound} />
