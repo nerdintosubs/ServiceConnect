@@ -15,11 +15,12 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Enums
-export const userRoleEnum = pgEnum('user_role', ['customer', 'provider', 'both']);
+export const userRoleEnum = pgEnum('user_role', ['customer', 'provider', 'both', 'admin']);
 export const bookingStatusEnum = pgEnum('booking_status', ['pending', 'confirmed', 'completed', 'cancelled']);
 export const verificationStatusEnum = pgEnum('verification_status', ['pending', 'verified', 'rejected']);
 export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'processing', 'succeeded', 'failed', 'refunded']);
 export const transactionTypeEnum = pgEnum('transaction_type', ['payment', 'payout', 'refund', 'platform_fee']);
+export const applicationStatusEnum = pgEnum('application_status', ['pending', 'approved', 'rejected']);
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -47,6 +48,7 @@ export const users = pgTable("users", {
   location: varchar("location"),
   phone: varchar("phone"),
   isVerified: boolean("is_verified").default(false),
+  isAdmin: boolean("is_admin").default(false),
   verificationStatus: verificationStatusEnum("verification_status").default('pending'),
   stripeCustomerId: varchar("stripe_customer_id"),
   stripeAccountId: varchar("stripe_account_id"),
@@ -282,6 +284,42 @@ export const userBlocks = pgTable("user_blocks", {
   index("idx_user_blocks_blocked").on(table.blockedId),
 ]);
 
+// Companion applications - for becoming a provider
+export const companionApplications = pgTable("companion_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  email: varchar("email").notNull(),
+  phone: varchar("phone").notNull(),
+  bio: text("bio"),
+  experience: text("experience"),
+  categories: text("categories").array(),
+  status: applicationStatusEnum("status").default('pending'),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_applications_user").on(table.userId),
+  index("idx_applications_status").on(table.status),
+]);
+
+// Audit logs - track admin actions
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  entity: varchar("entity").notNull(),
+  entityId: varchar("entity_id").notNull(),
+  action: varchar("action").notNull(),
+  performedBy: varchar("performed_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  details: jsonb("details"),
+  ipAddress: varchar("ip_address"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_audit_entity").on(table.entity),
+  index("idx_audit_performer").on(table.performedBy),
+]);
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   services: many(services),
@@ -410,6 +448,8 @@ export const insertVerificationDocumentSchema = createInsertSchema(verificationD
 export const insertEmergencyContactSchema = createInsertSchema(emergencyContacts).omit({ id: true, createdAt: true });
 export const insertReportSchema = createInsertSchema(reports).omit({ id: true, createdAt: true });
 export const insertUserBlockSchema = createInsertSchema(userBlocks).omit({ id: true, createdAt: true });
+export const insertCompanionApplicationSchema = createInsertSchema(companionApplications).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
 
 // Types
 export type UpsertUser = typeof users.$inferInsert;
@@ -463,3 +503,9 @@ export type InsertReport = z.infer<typeof insertReportSchema>;
 
 export type UserBlock = typeof userBlocks.$inferSelect;
 export type InsertUserBlock = z.infer<typeof insertUserBlockSchema>;
+
+export type CompanionApplication = typeof companionApplications.$inferSelect;
+export type InsertCompanionApplication = z.infer<typeof insertCompanionApplicationSchema>;
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
