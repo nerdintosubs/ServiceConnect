@@ -1,5 +1,6 @@
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { SEO } from "@/components/seo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +72,11 @@ export function HowItWorks() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title="How It Works"
+        description="Learn how MeetMuse BLR works. Create your profile, browse verified companions, chat, book your experience, and enjoy genuine connections in Bangalore."
+        canonicalUrl="https://meetmuse.replit.app/how-it-works"
+      />
       <Header />
       <main className="flex-1">
         <section className="py-16 md:py-24">
@@ -171,6 +177,11 @@ export function Pricing() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title="Pricing & Services"
+        description="Explore MeetMuse BLR companion services and pricing. Coffee dates from Rs2499, dinner companions from Rs4999, private meets, event partners, and extended escapes."
+        canonicalUrl="https://meetmuse.replit.app/pricing"
+      />
       <Header />
       <main className="flex-1">
         <section className="py-16 md:py-24">
@@ -274,6 +285,11 @@ export function HelpCenter() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title="Help Center"
+        description="Get help with MeetMuse BLR. FAQs about bookings, companion verification, payments, safety guidelines, and account management."
+        canonicalUrl="https://meetmuse.replit.app/help"
+      />
       <Header />
       <main className="flex-1">
         <section className="py-16 md:py-24">
@@ -377,6 +393,11 @@ export function SafetyGuidelines() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title="Safety Guidelines"
+        description="Safety tips for clients and companions on MeetMuse BLR. Meeting safely, verification process, emergency contacts, and reporting concerns."
+        canonicalUrl="https://meetmuse.replit.app/safety"
+      />
       <Header />
       <main className="flex-1">
         <section className="py-16 md:py-24">
@@ -455,6 +476,11 @@ export function Contact() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title="Contact Us"
+        description="Contact MeetMuse BLR support. Get help with bookings, account issues, safety concerns, or partnership inquiries. Based in Bangalore."
+        canonicalUrl="https://meetmuse.replit.app/contact"
+      />
       <Header />
       <main className="flex-1">
         <section className="py-16 md:py-24">
@@ -614,6 +640,11 @@ export function FAQ() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <SEO 
+        title="Frequently Asked Questions"
+        description="Common questions about MeetMuse BLR. How bookings work, companion verification, payment methods, cancellation policy, and privacy."
+        canonicalUrl="https://meetmuse.replit.app/faq"
+      />
       <Header />
       <main className="flex-1">
         <section className="py-16 md:py-24">

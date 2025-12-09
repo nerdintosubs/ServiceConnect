@@ -6,6 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
+import { SEO, generateBreadcrumbJsonLd } from "@/components/seo";
 import type { User } from "@shared/schema";
 import { 
   Shield, 
@@ -115,8 +116,20 @@ export default function BecomeProvider() {
 
   const isProvider = profile?.role === "provider";
 
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd([
+    { name: "Home", url: "https://meetmuse.replit.app/" },
+    { name: "Become a Companion", url: "https://meetmuse.replit.app/become-companion" }
+  ]);
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
+      <SEO 
+        title="Become a Companion - Earn on Your Terms"
+        description="Join Bangalore's most exclusive companion platform. Set your own rates, control your schedule, and connect with verified clients. Apply today and start earning."
+        keywords="become companion bangalore, companion jobs bangalore, earn as companion, flexible companion work, verified companion platform"
+        canonicalUrl="https://meetmuse.replit.app/become-companion"
+        jsonLd={breadcrumbJsonLd}
+      />
       <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 flex h-16 items-center justify-between gap-4">
           <Link href="/">

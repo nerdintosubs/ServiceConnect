@@ -1,0 +1,22 @@
+# MeetMuse BLR - Companion Platform
+User-agent: *
+Allow: /
+Allow: /browse
+Allow: /become-companion
+Allow: /about
+Allow: /privacy
+Allow: /terms
+Allow: /cancellation
+Allow: /contact
+Allow: /safety
+
+# Disallow private/authenticated pages
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /messages
+Disallow: /bookings
+Disallow: /admin
+Disallow: /api/
+
+# Sitemap location
+Sitemap: https://meetmuse.replit.app/sitemap.xml

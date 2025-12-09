@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { SEO, generateBreadcrumbJsonLd } from "@/components/seo";
 import { ProviderCard, ProviderCardSkeleton } from "@/components/provider-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -190,8 +191,20 @@ export default function Browse() {
     </div>
   );
 
+  const breadcrumbJsonLd = generateBreadcrumbJsonLd([
+    { name: "Home", url: "https://meetmuse.replit.app/" },
+    { name: "Browse Companions", url: "https://meetmuse.replit.app/browse" }
+  ]);
+
   return (
     <div className="flex min-h-screen flex-col">
+      <SEO 
+        title="Browse Verified Companions"
+        description="Discover verified, sophisticated companions in Bangalore. Filter by meet type, price, and preferences. Coffee dates, dinner companions, event partners, and more."
+        keywords="browse companions bangalore, verified companions, coffee date, dinner companion, event partner, private meets bangalore"
+        canonicalUrl="https://meetmuse.replit.app/browse"
+        jsonLd={breadcrumbJsonLd}
+      />
       <Header />
 
       <main className="flex-1 bg-background">

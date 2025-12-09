@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { SEO, generateOrganizationJsonLd, generateFAQJsonLd } from "@/components/seo";
 import {
   Shield,
   Clock,
@@ -20,6 +21,25 @@ import {
   Sparkles,
   MapPin,
 } from "lucide-react";
+
+const landingFaqs = [
+  {
+    question: "What is MeetMuse BLR?",
+    answer: "MeetMuse BLR is Bangalore's exclusive companion platform connecting discerning clients with verified companions for sophisticated 1-on-1 experiences including coffee dates, dinner companions, event partners, and more."
+  },
+  {
+    question: "Are companions on MeetMuse verified?",
+    answer: "Yes, all companions undergo a thorough verification process to ensure authenticity and professionalism. Verified companions display a verification badge on their profiles."
+  },
+  {
+    question: "How do bookings work?",
+    answer: "Browse verified profiles, message your chosen companion through our chat-first system, agree on time, location and duration, then meet in person. Payments are handled directly between you and the companion."
+  },
+  {
+    question: "Is MeetMuse BLR only for Bangalore?",
+    answer: "Yes, MeetMuse BLR is exclusively focused on the Bangalore market, ensuring both companions and clients are local for genuine, reliable connections."
+  }
+];
 
 const meetTypes = [
   { name: "Coffee Date", icon: Coffee, description: "Casual daytime connection", duration: "1-2 hrs" },
@@ -81,8 +101,23 @@ const testimonials = [
 ];
 
 export default function Landing() {
+  const combinedJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      generateOrganizationJsonLd(),
+      generateFAQJsonLd(landingFaqs)
+    ]
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <SEO 
+        title="Exclusive Companion Meets in Bangalore"
+        description="Connect with verified, sophisticated companions for unforgettable 1-on-1 experiences in Bangalore. Coffee dates, dinner companions, event partners. Discreet and premium."
+        keywords="companion bangalore, exclusive meets, verified companions, coffee date bangalore, dinner companion, event partner, premium companion service india"
+        canonicalUrl="https://meetmuse.replit.app/"
+        jsonLd={combinedJsonLd}
+      />
       <Header />
 
       <main className="flex-1">
